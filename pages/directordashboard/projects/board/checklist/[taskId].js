@@ -18,19 +18,19 @@ export default function ChecklistTasks() {
   useEffect(() => {
     const user = JSON.parse(localStorage.getItem('user') || '{}');
     setCurrentUser(user);
-    
+
     if (taskId) {
       fetchTask();
       fetchChecklists();
       fetchTeam();
     }
-    
+
     const handleClickOutside = (event) => {
       if (showProfile && !event.target.closest('.profile-dropdown')) {
         setShowProfile(false);
       }
     };
-    
+
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [taskId, showProfile]);
@@ -65,13 +65,13 @@ export default function ChecklistTasks() {
     try {
       const projectId = localStorage.getItem('selectedProjectId');
       const user = JSON.parse(localStorage.getItem('user') || '{}');
-      
+
       if (!projectId || !user._id) return;
-      
+
       const projectResponse = await fetch(`/api/projects?userId=${user._id}&userRole=${user.role}`);
       const projects = await projectResponse.json();
       const selectedProject = projects.find(p => p._id === projectId);
-      
+
       if (selectedProject && selectedProject.teamMembers) {
         const projectTeam = selectedProject.teamMembers.map(member => ({
           id: member._id,
@@ -79,7 +79,7 @@ export default function ChecklistTasks() {
           name: member.username,
           email: member.email
         }));
-        
+
         if (selectedProject.projectManager && !projectTeam.find(tm => tm.id === selectedProject.projectManager._id)) {
           projectTeam.push({
             id: selectedProject.projectManager._id,
@@ -88,7 +88,7 @@ export default function ChecklistTasks() {
             email: selectedProject.projectManager.email
           });
         }
-        
+
         setTeam(projectTeam);
       }
     } catch (error) {
@@ -112,7 +112,7 @@ export default function ChecklistTasks() {
           createdBy: currentUser?._id
         })
       });
-      
+
       if (response.ok) {
         fetchChecklists();
         setIsCreatingChecklist(false);
@@ -137,7 +137,7 @@ export default function ChecklistTasks() {
           dueDate: editChecklist.dueDate || null
         })
       });
-      
+
       if (response.ok) {
         fetchChecklists();
         setEditingChecklist(null);
@@ -158,7 +158,7 @@ export default function ChecklistTasks() {
           completed
         })
       });
-      
+
       if (response.ok) {
         fetchChecklists();
       }
@@ -169,14 +169,14 @@ export default function ChecklistTasks() {
 
   const deleteChecklist = async (checklistId) => {
     if (!confirm('Delete this checklist item?')) return;
-    
+
     try {
       const response = await fetch('/api/checklists', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: checklistId })
       });
-      
+
       if (response.ok) {
         fetchChecklists();
       }
@@ -218,13 +218,13 @@ export default function ChecklistTasks() {
           <div style={{ position: 'relative' }} className="profile-dropdown">
             <button
               onClick={() => setShowProfile(!showProfile)}
-              style={{ 
-                background: 'rgba(255,255,255,0.1)', 
-                color: 'white', 
-                border: '2px solid rgba(255,255,255,0.5)', 
-                borderRadius: '50%', 
-                width: '40px', 
-                height: '40px', 
+              style={{
+                background: 'rgba(255,255,255,0.1)',
+                color: 'white',
+                border: '2px solid rgba(255,255,255,0.5)',
+                borderRadius: '50%',
+                width: '40px',
+                height: '40px',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
@@ -277,7 +277,7 @@ export default function ChecklistTasks() {
       </nav>
 
       <div style={{ padding: '20px' }}>
-        <button 
+        <button
           onClick={() => router.push('/projectmanagerdashboard/projects/board')}
           style={{ marginBottom: '20px', padding: '8px 16px', background: '#6c757d', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
         >
@@ -318,8 +318,8 @@ export default function ChecklistTasks() {
                   style={{ cursor: 'pointer', transform: 'scale(1.2)' }}
                 />
                 <div style={{ flex: 1 }}>
-                  <div style={{ 
-                    fontWeight: '500', 
+                  <div style={{
+                    fontWeight: '500',
                     marginBottom: '4px',
                     textDecoration: checklist.completed ? 'line-through' : 'none',
                     color: checklist.completed ? '#666' : 'inherit'
@@ -336,8 +336,8 @@ export default function ChecklistTasks() {
                       <span style={{
                         padding: '2px 6px',
                         borderRadius: '12px',
-                        background: checklist.priority === 'High' ? '#dc3545' : 
-                                   checklist.priority === 'Medium' ? '#ffc107' : '#28a745',
+                        background: checklist.priority === 'High' ? '#dc3545' :
+                          checklist.priority === 'Medium' ? '#ffc107' : '#28a745',
                         color: 'white'
                       }}>
                         {checklist.priority}
@@ -406,7 +406,7 @@ export default function ChecklistTasks() {
                 )}
               </div>
             ))}
-            
+
             {checklists.length === 0 && (
               <div style={{ textAlign: 'center', padding: '40px', color: '#666' }}>
                 <p>No checklist tasks yet</p>
@@ -440,42 +440,42 @@ export default function ChecklistTasks() {
             maxWidth: '90vw'
           }}>
             <h3>{editingChecklist ? '✏️ Edit Checklist Task' : '➕ Create Checklist Task'}</h3>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Task Title:</strong></label>
               <input
                 type="text"
                 placeholder="Enter task title"
                 value={editingChecklist ? editChecklist.title : newChecklist.title}
-                onChange={(e) => editingChecklist ? 
-                  setEditChecklist({...editChecklist, title: e.target.value}) : 
-                  setNewChecklist({...newChecklist, title: e.target.value})
+                onChange={(e) => editingChecklist ?
+                  setEditChecklist({ ...editChecklist, title: e.target.value }) :
+                  setNewChecklist({ ...newChecklist, title: e.target.value })
                 }
                 style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
               />
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Description:</strong></label>
               <textarea
                 placeholder="Enter task description"
                 value={editingChecklist ? editChecklist.description : newChecklist.description}
-                onChange={(e) => editingChecklist ? 
-                  setEditChecklist({...editChecklist, description: e.target.value}) : 
-                  setNewChecklist({...newChecklist, description: e.target.value})
+                onChange={(e) => editingChecklist ?
+                  setEditChecklist({ ...editChecklist, description: e.target.value }) :
+                  setNewChecklist({ ...newChecklist, description: e.target.value })
                 }
                 rows={3}
                 style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px', resize: 'vertical' }}
               />
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Priority:</strong></label>
               <select
                 value={editingChecklist ? editChecklist.priority : newChecklist.priority}
-                onChange={(e) => editingChecklist ? 
-                  setEditChecklist({...editChecklist, priority: e.target.value}) : 
-                  setNewChecklist({...newChecklist, priority: e.target.value})
+                onChange={(e) => editingChecklist ?
+                  setEditChecklist({ ...editChecklist, priority: e.target.value }) :
+                  setNewChecklist({ ...newChecklist, priority: e.target.value })
                 }
                 style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
               >
@@ -485,14 +485,14 @@ export default function ChecklistTasks() {
                 <option value="Urgent">Urgent</option>
               </select>
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Assignee:</strong></label>
               <select
                 value={editingChecklist ? editChecklist.assignee : newChecklist.assignee}
-                onChange={(e) => editingChecklist ? 
-                  setEditChecklist({...editChecklist, assignee: e.target.value}) : 
-                  setNewChecklist({...newChecklist, assignee: e.target.value})
+                onChange={(e) => editingChecklist ?
+                  setEditChecklist({ ...editChecklist, assignee: e.target.value }) :
+                  setNewChecklist({ ...newChecklist, assignee: e.target.value })
                 }
                 style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
               >
@@ -504,20 +504,20 @@ export default function ChecklistTasks() {
                 ))}
               </select>
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Due Date:</strong></label>
               <input
                 type="date"
                 value={editingChecklist ? editChecklist.dueDate : newChecklist.dueDate}
-                onChange={(e) => editingChecklist ? 
-                  setEditChecklist({...editChecklist, dueDate: e.target.value}) : 
-                  setNewChecklist({...newChecklist, dueDate: e.target.value})
+                onChange={(e) => editingChecklist ?
+                  setEditChecklist({ ...editChecklist, dueDate: e.target.value }) :
+                  setNewChecklist({ ...newChecklist, dueDate: e.target.value })
                 }
                 style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
               />
             </div>
-            
+
             <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
               <button
                 onClick={() => {
@@ -536,13 +536,13 @@ export default function ChecklistTasks() {
               <button
                 onClick={() => editingChecklist ? updateChecklist() : createChecklist()}
                 disabled={editingChecklist ? !editChecklist.title.trim() : !newChecklist.title.trim()}
-                style={{ 
-                  padding: '8px 16px', 
-                  background: (editingChecklist ? editChecklist.title.trim() : newChecklist.title.trim()) ? '#28a745' : '#ccc', 
-                  color: 'white', 
-                  border: 'none', 
-                  borderRadius: '4px', 
-                  cursor: (editingChecklist ? editChecklist.title.trim() : newChecklist.title.trim()) ? 'pointer' : 'not-allowed' 
+                style={{
+                  padding: '8px 16px',
+                  background: (editingChecklist ? editChecklist.title.trim() : newChecklist.title.trim()) ? '#28a745' : '#ccc',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
+                  cursor: (editingChecklist ? editChecklist.title.trim() : newChecklist.title.trim()) ? 'pointer' : 'not-allowed'
                 }}
               >
                 {editingChecklist ? 'Update Task' : 'Create Task'}
@@ -553,4 +553,10 @@ export default function ChecklistTasks() {
       )}
     </div>
   );
+}
+
+export async function getServerSideProps(context) {
+  return {
+    props: {},
+  };
 }

@@ -55,7 +55,7 @@ export default function JitsiMeeting() {
       </nav>
 
       <div style={{ padding: '20px' }}>
-        <button 
+        <button
           onClick={() => router.push('/clientdashboard/projects/view/meeting')}
           style={{ marginBottom: '20px', padding: '8px 16px', background: '#6c757d', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
         >
@@ -64,21 +64,21 @@ export default function JitsiMeeting() {
 
         <div style={{ background: 'white', padding: '20px', border: '1px solid #ddd', borderRadius: '4px', marginBottom: '20px' }}>
           <h2 style={{ margin: '0 0 20px 0' }}>Jitsi Meet: {project.name} - Meeting #{id}</h2>
-          
+
           <div style={{ background: '#f8f9fa', padding: '20px', borderRadius: '8px', marginBottom: '20px', textAlign: 'center' }}>
             <div style={{ fontSize: '48px', marginBottom: '20px' }}>📹</div>
             <h3 style={{ margin: '0 0 15px 0', color: '#333' }}>Ready to join the meeting?</h3>
             <p style={{ color: '#666', marginBottom: '20px' }}>Click the button below to join via Jitsi Meet</p>
-            
+
             <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginBottom: '20px' }}>
-              <button 
+              <button
                 onClick={joinMeeting}
-                style={{ 
-                  padding: '12px 24px', 
-                  background: '#1d76ba', 
-                  color: 'white', 
-                  border: 'none', 
-                  borderRadius: '6px', 
+                style={{
+                  padding: '12px 24px',
+                  background: '#1d76ba',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '6px',
                   cursor: 'pointer',
                   fontSize: '16px',
                   fontWeight: 'bold'
@@ -86,14 +86,14 @@ export default function JitsiMeeting() {
               >
                 🚀 Join Jitsi Meet
               </button>
-              <button 
+              <button
                 onClick={copyMeetingLink}
-                style={{ 
-                  padding: '12px 24px', 
-                  background: '#00acc1', 
-                  color: 'white', 
-                  border: 'none', 
-                  borderRadius: '6px', 
+                style={{
+                  padding: '12px 24px',
+                  background: '#00acc1',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '6px',
                   cursor: 'pointer',
                   fontSize: '16px'
                 }}
@@ -101,7 +101,7 @@ export default function JitsiMeeting() {
                 📋 Copy Link
               </button>
             </div>
-            
+
             <div style={{ background: 'white', padding: '10px', borderRadius: '4px', border: '1px solid #ddd' }}>
               <small style={{ color: '#666' }}>Meeting Link:</small>
               <div style={{ fontFamily: 'monospace', fontSize: '12px', color: '#333', wordBreak: 'break-all' }}>
@@ -109,7 +109,7 @@ export default function JitsiMeeting() {
               </div>
             </div>
           </div>
-          
+
           <div style={{ textAlign: 'center', color: '#666' }}>
             <p>Share this link with other participants to join the meeting</p>
           </div>
@@ -117,4 +117,10 @@ export default function JitsiMeeting() {
       </div>
     </div>
   );
+}
+
+export async function getServerSideProps(context) {
+  return {
+    props: {},
+  };
 }

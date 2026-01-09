@@ -12,13 +12,13 @@ export default function ClientProjects() {
 
   useEffect(() => {
     fetchCurrentUser();
-    
+
     const handleClickOutside = (event) => {
       if (showProfile && !event.target.closest('.profile-dropdown')) {
         setShowProfile(false);
       }
     };
-    
+
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showProfile]);
@@ -39,8 +39,8 @@ export default function ClientProjects() {
   }, []);
 
   const logout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    localStorage.clear();
+    sessionStorage.clear();
     router.push('/');
   };
 
@@ -51,18 +51,29 @@ export default function ClientProjects() {
         <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
           <Link href={getApiEndpoint('projects', currentUser?.role)} style={{ color: 'white', textDecoration: 'none', padding: '8px 16px', borderRadius: '4px', background: '#495057' }}>Projects</Link>
           <Link href={getApiEndpoint('messages', currentUser?.role)} style={{ color: 'white', textDecoration: 'none', padding: '8px 16px', borderRadius: '4px' }}>Messages</Link>
+          <Link
+            href={getApiEndpoint('users', currentUser?.role)}
+            style={{
+              color: 'white',
+              textDecoration: 'none',
+              padding: '8px 16px',
+              borderRadius: '4px'
+            }}
+          >
+            💬 Chat
+          </Link>
           <Link href={getApiEndpoint('calendar', currentUser?.role)} style={{ color: 'white', textDecoration: 'none', padding: '8px 16px', borderRadius: '4px' }}>📅 Calendar</Link>
           <NotificationBell userRole="client" />
           <div style={{ position: 'relative' }} className="profile-dropdown">
             <button
               onClick={() => setShowProfile(!showProfile)}
-              style={{ 
-                background: 'rgba(255,255,255,0.1)', 
-                color: 'white', 
-                border: '2px solid rgba(255,255,255,0.5)', 
-                borderRadius: '50%', 
-                width: '40px', 
-                height: '40px', 
+              style={{
+                background: 'rgba(255,255,255,0.1)',
+                color: 'white',
+                border: '2px solid rgba(255,255,255,0.5)',
+                borderRadius: '50%',
+                width: '40px',
+                height: '40px',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
@@ -122,7 +133,7 @@ export default function ClientProjects() {
               <h3 style={{ margin: 0 }}>{project.title}</h3>
               <div style={{ display: 'flex', gap: '10px' }}>
                 {project.status !== 'Completed' && (
-                  <button 
+                  <button
                     onClick={() => {
                       localStorage.setItem('selectedProjectId', project._id);
                       router.push(getApiEndpoint('projects/calendar', currentUser?.role));
@@ -132,7 +143,7 @@ export default function ClientProjects() {
                     📅 Calendar
                   </button>
                 )}
-                <button 
+                <button
                   onClick={() => {
                     localStorage.setItem('selectedProjectId', project._id);
                     router.push(getApiEndpoint('projects/board', currentUser?.role));
@@ -142,7 +153,7 @@ export default function ClientProjects() {
                   📋 Board
                 </button>
                 {project.status !== 'Completed' && (currentUser?.role === 'admin' || currentUser?.role === 'project_manager') && (
-                  <button 
+                  <button
                     onClick={() => {
                       localStorage.setItem('selectedProjectId', project._id);
                       router.push(getApiEndpoint('projects/meeting', currentUser?.role));
@@ -152,7 +163,7 @@ export default function ClientProjects() {
                     Meeting
                   </button>
                 )}
-                <button 
+                <button
                   onClick={() => {
                     localStorage.setItem('selectedProjectId', project._id);
                     router.push(getApiEndpoint('projects/view', currentUser?.role));

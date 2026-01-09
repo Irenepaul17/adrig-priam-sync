@@ -43,16 +43,16 @@ export default function CreateProject() {
     try {
       const currentUserEmail = localStorage.getItem('userEmail');
       const currentUser = users.find(user => user.email === currentUserEmail);
-      
+
       console.log('Current user email:', currentUserEmail);
       console.log('Current user found:', currentUser);
-      
+
       // For admin users, createdBy can be null since admin might not be in regular users list
       const projectData = {
         ...formData,
         createdBy: currentUser?.id || null
       };
-      
+
       console.log('Form data being sent:', projectData);
 
       const response = await fetch('/api/projects', {
@@ -95,9 +95,9 @@ export default function CreateProject() {
     router.push('/');
   };
 
-  const projectManagers = users.filter(user => user.role === 'Project manager');
-  const teamMemberUsers = users.filter(user => ['Developer', 'Tester', 'Crm', 'Director'].includes(user.role));
-  
+  const projectManagers = users.filter(user => user.role === 'project_manager');
+  const teamMemberUsers = users.filter(user => ['developer', 'tester', 'crm', 'director'].includes(user.role));
+
   console.log('Project Managers found:', projectManagers);
   console.log('Team Members found:', teamMemberUsers);
 

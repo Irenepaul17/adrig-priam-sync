@@ -50,19 +50,19 @@ export default function KanbanBoard() {
     fetchTeam();
     fetchPriorities();
     fetchTags();
-    
+
     // Auto-refresh for real-time updates
     const refreshInterval = setInterval(() => {
       fetchTasks();
       fetchColumns();
     }, 5000); // Refresh every 5 seconds for all users
-    
+
     const handleClickOutside = (event) => {
       if (showProfile && !event.target.closest('.profile-dropdown')) {
         setShowProfile(false);
       }
     };
-    
+
     document.addEventListener('mousedown', handleClickOutside);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
@@ -73,8 +73,22 @@ export default function KanbanBoard() {
   const fetchColumns = async () => {
     try {
       const projectId = localStorage.getItem('selectedProjectId');
-      if (!projectId) return;
-      
+      if (!projectId) {
+        // If no project selected, redirect to dashboard to select one
+        console.warn('No project selected, redirecting to dashboard');
+        const userRole = JSON.parse(localStorage.getItem('user') || '{}').role || 'project_manager';
+        const dashboardMap = {
+          'director': '/directordashboard/projects',
+          'project_manager': '/projectmanagerdashboard/projects',
+          'developer': '/developerdashboard/projects',
+          'tester': '/testerdashboard/projects',
+          'client': '/clientdashboard/projects',
+          'crm': '/crmdashboard/projects'
+        };
+        router.push(dashboardMap[userRole] || '/');
+        return;
+      }
+
       const response = await fetch(`/api/board-columns?projectId=${projectId}`);
       if (response.ok) {
         const data = await response.json();
@@ -98,7 +112,7 @@ export default function KanbanBoard() {
           userRole: currentUser?.role
         })
       });
-      
+
       if (response.ok) {
         fetchColumns();
         setIsCreatingColumn(false);
@@ -121,7 +135,7 @@ export default function KanbanBoard() {
           userRole: currentUser?.role
         })
       });
-      
+
       if (response.ok) {
         fetchColumns();
         setEditingColumn(null);
@@ -135,18 +149,18 @@ export default function KanbanBoard() {
     try {
       const projectId = localStorage.getItem('selectedProjectId');
       if (!projectId) return;
-      
+
       const response = await fetch(`/api/tasks?projectId=${projectId}&userId=${currentUser?._id}&userRole=${currentUser?.role}`);
       if (response.ok) {
         const data = await response.json();
-        console.log('All tasks with subtasks:', data.map(t => ({id: t._id, title: t.title, subtasks: t.subtasks, parentTaskId: t.parentTaskId})));
-        
+        console.log('All tasks with subtasks:', data.map(t => ({ id: t._id, title: t.title, subtasks: t.subtasks, parentTaskId: t.parentTaskId })));
+
         // Separate parent tasks and subtasks
         const parentTasks = data.filter(task => !task.parentTaskId);
         const taskSubtasks = data.filter(task => task.parentTaskId);
-        
+
         setTasks(parentTasks);
-        
+
         // Group subtasks by parent task ID
         const subtasksByParent = {};
         taskSubtasks.forEach(subtask => {
@@ -156,7 +170,7 @@ export default function KanbanBoard() {
           }
           subtasksByParent[parentId].push(subtask);
         });
-        
+
         setSubtasks(subtasksByParent);
       } else {
         console.error('Failed to fetch tasks:', response.status);
@@ -173,7 +187,7 @@ export default function KanbanBoard() {
     try {
       const projectId = localStorage.getItem('selectedProjectId');
       if (!projectId) return;
-      
+
       const response = await fetch(`/api/tags?projectId=${projectId}`);
       if (response.ok) {
         const data = await response.json();
@@ -195,7 +209,7 @@ export default function KanbanBoard() {
           color: color || '#6c757d'
         })
       });
-      
+
       if (response.ok) {
         await fetchTags(); // Refresh tags immediately
       }
@@ -208,7 +222,7 @@ export default function KanbanBoard() {
     try {
       const projectId = localStorage.getItem('selectedProjectId');
       if (!projectId) return;
-      
+
       const response = await fetch(`/api/priorities?projectId=${projectId}`);
       if (response.ok) {
         const data = await response.json();
@@ -235,7 +249,7 @@ export default function KanbanBoard() {
           createdBy: currentUser?._id
         })
       });
-      
+
       if (response.ok) {
         fetchTasks();
       }
@@ -254,7 +268,7 @@ export default function KanbanBoard() {
           ...updateData
         })
       });
-      
+
       if (response.ok) {
         fetchTasks(); // Refresh to get updated data
       }
@@ -270,7 +284,7 @@ export default function KanbanBoard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: subtaskId, soft: true })
       });
-      
+
       if (response.ok) {
         fetchTasks(); // Refresh to get updated data
       }
@@ -293,7 +307,7 @@ export default function KanbanBoard() {
   const getTaskProgress = (task) => {
     const visibleSubtasks = getVisibleSubtasks(task._id);
     if (visibleSubtasks.length === 0) return task.progress || 0;
-    
+
     const completedCount = visibleSubtasks.filter(st => st.completed).length;
     return Math.round((completedCount / visibleSubtasks.length) * 100);
   };
@@ -301,13 +315,13 @@ export default function KanbanBoard() {
     try {
       const projectId = localStorage.getItem('selectedProjectId');
       const user = JSON.parse(localStorage.getItem('user') || '{}');
-      
+
       if (!projectId || !user._id) return;
-      
+
       const projectResponse = await fetch(`/api/projects?userId=${user._id}&userRole=${user.role}`);
       const projects = await projectResponse.json();
       const selectedProject = projects.find(p => p._id === projectId);
-      
+
       if (selectedProject && selectedProject.teamMembers) {
         const projectTeam = selectedProject.teamMembers.map(member => ({
           id: member._id,
@@ -315,7 +329,7 @@ export default function KanbanBoard() {
           name: member.username,
           email: member.email
         }));
-        
+
         if (selectedProject.projectManager && !projectTeam.find(tm => tm.id === selectedProject.projectManager._id)) {
           projectTeam.push({
             id: selectedProject.projectManager._id,
@@ -324,7 +338,7 @@ export default function KanbanBoard() {
             email: selectedProject.projectManager.email
           });
         }
-        
+
         setTeam(projectTeam);
       }
     } catch (error) {
@@ -335,7 +349,7 @@ export default function KanbanBoard() {
   const createTask = async (columnId) => {
     try {
       const targetColumnId = newTask.status || columnId;
-      
+
       const requestBody = {
         projectId: localStorage.getItem('selectedProjectId'),
         columnId: targetColumnId,
@@ -350,15 +364,15 @@ export default function KanbanBoard() {
         attachments: newTask.attachments || [],
         createdBy: currentUser?._id
       };
-      
+
       const response = await fetch('/api/tasks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(requestBody)
       });
-      
+
       const responseData = await response.json();
-      
+
       if (response.ok) {
         // Create subtasks if any were added
         if (newTask.tempSubtasks && newTask.tempSubtasks.length > 0) {
@@ -366,7 +380,7 @@ export default function KanbanBoard() {
             await createSubtask(responseData._id, { title: subtask.title });
           }
         }
-        
+
         fetchTasks();
         setIsCreatingTask(null);
         setNewTask({ title: '', description: '', priority: '', assignee: '', dueDate: '', tags: '', status: '', subtasks: [], attachments: [], tempSubtasks: [] });
@@ -387,7 +401,7 @@ export default function KanbanBoard() {
       console.log('editingTask:', editingTask);
       console.log('editTask:', editTask);
       console.log('editSelectedTags:', editSelectedTags);
-      
+
       const requestBody = {
         taskId: editingTask._id,
         title: editTask.title,
@@ -401,19 +415,19 @@ export default function KanbanBoard() {
         attachments: editTask.attachments,
         columnId: editTask.status
       };
-      
+
       console.log('Request body:', JSON.stringify(requestBody, null, 2));
-      
+
       const response = await fetch('/api/tasks', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(requestBody)
       });
-      
+
       console.log('Response status:', response.status);
       const responseData = await response.json();
       console.log('Response data:', responseData);
-      
+
       if (response.ok) {
         console.log('Task updated successfully');
         fetchTasks();
@@ -462,7 +476,7 @@ export default function KanbanBoard() {
           tags: editSubtaskSelectedTags
         })
       });
-      
+
       if (response.ok) {
         fetchTasks();
         setEditingSubtask(null);
@@ -517,9 +531,9 @@ export default function KanbanBoard() {
       isHeading: false
     };
     if (editingTask) {
-      setEditTask({...editTask, subtasks: [...editTask.subtasks, subtask]});
+      setEditTask({ ...editTask, subtasks: [...editTask.subtasks, subtask] });
     } else {
-      setNewTask({...newTask, subtasks: [...(newTask.subtasks || []), subtask]});
+      setNewTask({ ...newTask, subtasks: [...(newTask.subtasks || []), subtask] });
     }
     setNewSubtask('');
   };
@@ -533,9 +547,9 @@ export default function KanbanBoard() {
       isHeading: true
     };
     if (editingTask) {
-      setEditTask({...editTask, subtasks: [...editTask.subtasks, heading]});
+      setEditTask({ ...editTask, subtasks: [...editTask.subtasks, heading] });
     } else {
-      setNewTask({...newTask, subtasks: [...(newTask.subtasks || []), heading]});
+      setNewTask({ ...newTask, subtasks: [...(newTask.subtasks || []), heading] });
     }
     setNewChecklistHeading('');
   };
@@ -543,11 +557,11 @@ export default function KanbanBoard() {
   const addItemToHeading = (headingId) => {
     const itemText = newItemForHeading[headingId];
     if (!itemText?.trim()) return;
-    
+
     const currentSubtasks = editingTask ? editTask.subtasks : newTask.subtasks || [];
     const headingIndex = currentSubtasks.findIndex(st => st.id === headingId);
     if (headingIndex === -1) return;
-    
+
     const newItem = {
       id: Date.now().toString(),
       text: itemText,
@@ -555,31 +569,31 @@ export default function KanbanBoard() {
       isHeading: false,
       parentHeading: headingId
     };
-    
+
     const updatedSubtasks = [...currentSubtasks];
     updatedSubtasks.splice(headingIndex + 1, 0, newItem);
-    
+
     if (editingTask) {
-      setEditTask({...editTask, subtasks: updatedSubtasks});
+      setEditTask({ ...editTask, subtasks: updatedSubtasks });
     } else {
-      setNewTask({...newTask, subtasks: updatedSubtasks});
+      setNewTask({ ...newTask, subtasks: updatedSubtasks });
     }
-    setNewItemForHeading({...newItemForHeading, [headingId]: ''});
+    setNewItemForHeading({ ...newItemForHeading, [headingId]: '' });
   };
 
   const toggleSubtask = (subtaskId) => {
     if (editingTask) {
       setEditTask({
         ...editTask,
-        subtasks: editTask.subtasks.map(st => 
-          st.id === subtaskId ? {...st, completed: !st.completed} : st
+        subtasks: editTask.subtasks.map(st =>
+          st.id === subtaskId ? { ...st, completed: !st.completed } : st
         )
       });
     } else {
       setNewTask({
         ...newTask,
-        subtasks: (newTask.subtasks || []).map(st => 
-          st.id === subtaskId ? {...st, completed: !st.completed} : st
+        subtasks: (newTask.subtasks || []).map(st =>
+          st.id === subtaskId ? { ...st, completed: !st.completed } : st
         )
       });
     }
@@ -603,15 +617,15 @@ export default function KanbanBoard() {
     if (editingTask) {
       setEditTask({
         ...editTask,
-        subtasks: editTask.subtasks.map(st => 
-          st.id === subtaskId ? {...st, text: newText} : st
+        subtasks: editTask.subtasks.map(st =>
+          st.id === subtaskId ? { ...st, text: newText } : st
         )
       });
     } else {
       setNewTask({
         ...newTask,
-        subtasks: (newTask.subtasks || []).map(st => 
-          st.id === subtaskId ? {...st, text: newText} : st
+        subtasks: (newTask.subtasks || []).map(st =>
+          st.id === subtaskId ? { ...st, text: newText } : st
         )
       });
     }
@@ -626,7 +640,7 @@ export default function KanbanBoard() {
 
   const addComment = async (taskId) => {
     if (!newComment.trim()) return;
-    
+
     try {
       const mentions = extractMentions(newComment);
       const response = await fetch('/api/comments', {
@@ -639,7 +653,7 @@ export default function KanbanBoard() {
           mentions: mentions
         })
       });
-      
+
       if (response.ok) {
         const comment = await response.json();
         setTaskComments(prev => ({
@@ -655,7 +669,7 @@ export default function KanbanBoard() {
 
   const updateComment = async (taskId, commentId) => {
     if (!editCommentText.trim()) return;
-    
+
     try {
       const mentions = extractMentions(editCommentText);
       const response = await fetch('/api/comments', {
@@ -667,12 +681,12 @@ export default function KanbanBoard() {
           mentions: mentions
         })
       });
-      
+
       if (response.ok) {
         const updatedComment = await response.json();
         setTaskComments(prev => ({
           ...prev,
-          [taskId]: (prev[taskId] || []).map(comment => 
+          [taskId]: (prev[taskId] || []).map(comment =>
             comment.id === commentId ? updatedComment : comment
           )
         }));
@@ -686,14 +700,14 @@ export default function KanbanBoard() {
 
   const deleteComment = async (taskId, commentId) => {
     if (!confirm('Delete this comment?')) return;
-    
+
     try {
       const response = await fetch('/api/comments', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: commentId })
       });
-      
+
       if (response.ok) {
         setTaskComments(prev => ({
           ...prev,
@@ -709,7 +723,7 @@ export default function KanbanBoard() {
     const mentionRegex = /@(\w+)/g;
     const mentions = [];
     let match;
-    
+
     while ((match = mentionRegex.exec(text)) !== null) {
       const username = match[1];
       const user = team.find(member => member.username === username);
@@ -717,7 +731,7 @@ export default function KanbanBoard() {
         mentions.push(user.id);
       }
     }
-    
+
     return mentions;
   };
 
@@ -729,7 +743,7 @@ export default function KanbanBoard() {
     try {
       const projectId = localStorage.getItem('selectedProjectId');
       if (!projectId) return;
-      
+
       const response = await fetch(`/api/tasks?projectId=${projectId}&deleted=true`);
       if (response.ok) {
         const data = await response.json();
@@ -748,7 +762,7 @@ export default function KanbanBoard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, soft: true })
       });
-      
+
       console.log('Delete response:', response.status);
       if (response.ok) {
         fetchTasks();
@@ -768,7 +782,7 @@ export default function KanbanBoard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id })
       });
-      
+
       if (response.ok) {
         fetchTasks();
       }
@@ -779,14 +793,14 @@ export default function KanbanBoard() {
 
   const permanentDeleteTask = async (id) => {
     if (!confirm('Permanently delete this task? This cannot be undone.')) return;
-    
+
     try {
       const response = await fetch('/api/tasks', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, permanent: true })
       });
-      
+
       if (response.ok) {
         fetchTasks();
       }
@@ -799,14 +813,14 @@ export default function KanbanBoard() {
     // Check if column has tasks
     const column = columns.find(col => col._id === id);
     const hasTasks = tasks.some(task => task.columnId === id);
-    
+
     if (hasTasks) {
       alert('Cannot delete column that contains tasks. Please move or delete all tasks first.');
       return;
     }
-    
+
     if (!confirm('Are you sure you want to delete this column?')) return;
-    
+
     try {
       const response = await fetch('/api/board-columns', {
         method: 'DELETE',
@@ -816,7 +830,7 @@ export default function KanbanBoard() {
           userRole: currentUser?.role
         })
       });
-      
+
       if (response.ok) {
         fetchColumns();
       }
@@ -836,7 +850,7 @@ export default function KanbanBoard() {
           userRole: currentUser?.role
         })
       });
-      
+
       if (response.ok) {
         fetchColumns();
       }
@@ -876,35 +890,35 @@ export default function KanbanBoard() {
     if (draggedTask) {
       // Handle task drop on column
       moveTask(draggedTask._id, targetColumn._id);
-      
+
       // Check if task is being moved to completion
       const updatedTask = { ...draggedTask, columnId: targetColumn._id };
       handleTaskCompletion(updatedTask);
-      
+
       setDraggedTask(null);
       return;
     }
-    
+
     if (!draggedColumn || !canEdit) return;
-    
+
     const draggedIndex = columns.findIndex(col => col._id === draggedColumn._id);
     const targetIndex = columns.findIndex(col => col._id === targetColumn._id);
-    
+
     if (draggedIndex === targetIndex) {
       setDraggedColumn(null);
       return;
     }
-    
+
     const newColumns = [...columns];
     const [removed] = newColumns.splice(draggedIndex, 1);
     newColumns.splice(targetIndex, 0, removed);
-    
+
     // Update order values
     const reorderedColumns = newColumns.map((col, index) => ({
       id: col._id,
       order: index
     }));
-    
+
     setColumns(newColumns);
     reorderColumns(reorderedColumns);
     setDraggedColumn(null);
@@ -922,7 +936,7 @@ export default function KanbanBoard() {
           userRole: currentUser?.role
         })
       });
-      
+
       if (response.ok) {
         fetchPriorities();
       }
@@ -941,7 +955,7 @@ export default function KanbanBoard() {
           columnId: newColumnId
         })
       });
-      
+
       if (response.ok) {
         fetchTasks();
       }
@@ -952,11 +966,11 @@ export default function KanbanBoard() {
 
   const handleTaskCompletion = async (task) => {
     // Check if task is being moved to a "Completed" column
-    const completedColumn = columns.find(col => 
-      col.name.toLowerCase().includes('complete') || 
+    const completedColumn = columns.find(col =>
+      col.name.toLowerCase().includes('complete') ||
       col.name.toLowerCase().includes('done')
     );
-    
+
     if (completedColumn && task.columnId === completedColumn._id) {
       setShowCompletionModal(task);
       await fetchAvailableSlots(task.projectId);
@@ -987,14 +1001,14 @@ export default function KanbanBoard() {
           meetingTime: selectedSlot
         })
       });
-      
+
       if (response.ok) {
         const data = await response.json();
         fetchTasks();
         setShowCompletionModal(null);
         setScheduleReview(false);
         setSelectedSlot('');
-        
+
         if (data.meetingId) {
           alert(`Task completed! Review meeting scheduled. Meeting ID: ${data.meetingId}`);
         } else {
@@ -1016,14 +1030,14 @@ export default function KanbanBoard() {
   // Filter subtasks based on user permissions
   const getVisibleSubtasks = (taskId) => {
     const taskSubtasks = subtasks[taskId] || [];
-    
+
     // Project managers can see all subtasks
     if (canEdit) {
       return taskSubtasks;
     }
-    
+
     // Non-project managers can only see subtasks assigned to them
-    return taskSubtasks.filter(subtask => 
+    return taskSubtasks.filter(subtask =>
       subtask.assignee?._id === currentUser?._id || subtask.assignee?.id === currentUser?._id
     );
   };
@@ -1044,13 +1058,13 @@ export default function KanbanBoard() {
           <div style={{ position: 'relative' }} className="profile-dropdown">
             <button
               onClick={() => setShowProfile(!showProfile)}
-              style={{ 
-                background: 'rgba(255,255,255,0.1)', 
-                color: 'white', 
-                border: '2px solid rgba(255,255,255,0.5)', 
-                borderRadius: '50%', 
-                width: '40px', 
-                height: '40px', 
+              style={{
+                background: 'rgba(255,255,255,0.1)',
+                color: 'white',
+                border: '2px solid rgba(255,255,255,0.5)',
+                borderRadius: '50%',
+                width: '40px',
+                height: '40px',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
@@ -1103,7 +1117,7 @@ export default function KanbanBoard() {
       </nav>
 
       <div style={{ padding: '20px' }}>
-        <button 
+        <button
           onClick={() => router.push(`/${currentUser?.role === 'project_manager' ? 'projectmanagerdashboard' : currentUser?.role === 'developer' ? 'developerdashboard' : currentUser?.role === 'tester' ? 'testerdashboard' : currentUser?.role === 'crm' ? 'crmdashboard' : currentUser?.role === 'client' ? 'clientdashboard' : currentUser?.role === 'director' ? 'directordashboard' : 'admindashboard'}/projects/view`)}
           style={{ marginBottom: '20px', padding: '8px 16px', background: '#6c757d', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
         >
@@ -1141,8 +1155,8 @@ export default function KanbanBoard() {
 
           <div style={{ display: 'flex', gap: '20px', overflowX: 'auto', minHeight: '400px' }}>
             {columns.map(column => (
-              <div 
-                key={column._id} 
+              <div
+                key={column._id}
                 draggable={canEdit && !draggedTask}
                 onDragStart={(e) => handleColumnDragStart(e, column)}
                 onDragOver={handleDragOver}
@@ -1160,46 +1174,46 @@ export default function KanbanBoard() {
                 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ 
-                      fontSize: '10px', 
-                      background: '#f8f9fa', 
-                      padding: '2px 6px', 
-                      borderRadius: '12px', 
-                      color: '#666' 
+                    <span style={{
+                      fontSize: '10px',
+                      background: '#f8f9fa',
+                      padding: '2px 6px',
+                      borderRadius: '12px',
+                      color: '#666'
                     }}>
                       #{column.order}
                     </span>
                     {editingColumn === column._id ? (
-                    <input
-                      type="text"
-                      value={column.name}
-                      onChange={(e) => {
-                        const updatedColumns = columns.map(col => 
-                          col._id === column._id ? { ...col, name: e.target.value } : col
-                        );
-                        setColumns(updatedColumns);
-                      }}
-                      onBlur={() => updateColumn(column._id, column.name, column.color)}
-                      onKeyPress={(e) => {
-                        if (e.key === 'Enter') {
-                          updateColumn(column._id, column.name, column.color);
-                        }
-                      }}
-                      style={{ 
-                        border: 'none', 
-                        background: 'transparent', 
-                        fontSize: '18px', 
-                        fontWeight: 'bold',
-                        width: '100%'
-                      }}
-                      autoFocus
-                    />
-                  ) : (
-                      <h3 
-                        style={{ 
-                          margin: 0, 
-                          color: column.color, 
-                          cursor: canEdit ? 'pointer' : 'default' 
+                      <input
+                        type="text"
+                        value={column.name}
+                        onChange={(e) => {
+                          const updatedColumns = columns.map(col =>
+                            col._id === column._id ? { ...col, name: e.target.value } : col
+                          );
+                          setColumns(updatedColumns);
+                        }}
+                        onBlur={() => updateColumn(column._id, column.name, column.color)}
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter') {
+                            updateColumn(column._id, column.name, column.color);
+                          }
+                        }}
+                        style={{
+                          border: 'none',
+                          background: 'transparent',
+                          fontSize: '18px',
+                          fontWeight: 'bold',
+                          width: '100%'
+                        }}
+                        autoFocus
+                      />
+                    ) : (
+                      <h3
+                        style={{
+                          margin: 0,
+                          color: column.color,
+                          cursor: canEdit ? 'pointer' : 'default'
                         }}
                         onClick={() => canEdit && setEditingColumn(column._id)}
                         title={`ID: ${column._id} | Order: ${column.order} | Color: ${column.color}`}
@@ -1218,13 +1232,13 @@ export default function KanbanBoard() {
                       />
                       <button
                         onClick={() => deleteColumn(column._id)}
-                        style={{ 
-                          background: '#dc3545', 
-                          color: 'white', 
-                          border: 'none', 
-                          borderRadius: '4px', 
-                          width: '30px', 
-                          height: '30px', 
+                        style={{
+                          background: '#dc3545',
+                          color: 'white',
+                          border: 'none',
+                          borderRadius: '4px',
+                          width: '30px',
+                          height: '30px',
                           cursor: 'pointer',
                           fontSize: '12px'
                         }}
@@ -1234,8 +1248,8 @@ export default function KanbanBoard() {
                     </div>
                   )}
                 </div>
-                
-                <div 
+
+                <div
                   style={{ minHeight: '300px', background: 'white', borderRadius: '4px', padding: '10px' }}
                   onDragOver={handleTaskDragOver}
                   onDrop={(e) => {
@@ -1248,8 +1262,8 @@ export default function KanbanBoard() {
                   }}
                 >
                   {tasks.filter(task => task.columnId === column._id).map(task => (
-                    <div 
-                      key={task._id} 
+                    <div
+                      key={task._id}
                       draggable={true}
                       onDragStart={(e) => handleTaskDragStart(e, task)}
                       onClick={() => openEditTask(task)}
@@ -1267,19 +1281,19 @@ export default function KanbanBoard() {
                         position: 'relative'
                       }}>
                       {task.completed && (
-                        <div style={{ 
-                          position: 'absolute', 
-                          top: '8px', 
-                          right: '8px', 
-                          background: '#28a745', 
-                          color: 'white', 
-                          borderRadius: '50%', 
-                          width: '20px', 
-                          height: '20px', 
-                          display: 'flex', 
-                          alignItems: 'center', 
-                          justifyContent: 'center', 
-                          fontSize: '12px' 
+                        <div style={{
+                          position: 'absolute',
+                          top: '8px',
+                          right: '8px',
+                          background: '#28a745',
+                          color: 'white',
+                          borderRadius: '50%',
+                          width: '20px',
+                          height: '20px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: '12px'
                         }}>
                           ✓
                         </div>
@@ -1421,10 +1435,10 @@ export default function KanbanBoard() {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             {getVisibleSubtasks(task._id).length > 0 && (
                               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <div style={{ 
-                                  width: '40px', 
-                                  height: '6px', 
-                                  background: '#e9ecef', 
+                                <div style={{
+                                  width: '40px',
+                                  height: '6px',
+                                  background: '#e9ecef',
                                   borderRadius: '3px',
                                   overflow: 'hidden'
                                 }}>
@@ -1482,7 +1496,7 @@ export default function KanbanBoard() {
                           </div>
                         </div>
                       </div>
-                      
+
                       {expandedTasks[task._id] && getVisibleSubtasks(task._id).length > 0 && (
                         <div style={{ marginTop: '8px', paddingLeft: '12px', borderLeft: '2px solid #e9ecef' }}>
                           {getVisibleSubtasks(task._id).map(subtask => (
@@ -1507,18 +1521,18 @@ export default function KanbanBoard() {
                                 disabled={!canInteractWithSubtask(subtask)}
                                 style={{ cursor: canInteractWithSubtask(subtask) ? 'pointer' : 'not-allowed' }}
                               />
-                              <span style={{ 
+                              <span style={{
                                 flex: 1,
                                 textDecoration: subtask.completed ? 'line-through' : 'none',
                                 color: subtask.completed ? '#666' : 'inherit',
                                 cursor: canInteractWithSubtask(subtask) ? 'pointer' : 'default'
                               }}
-                              onClick={(e) => {
-                                if (canInteractWithSubtask(subtask)) {
-                                  e.stopPropagation();
-                                  openSubtaskEdit(subtask);
-                                }
-                              }}
+                                onClick={(e) => {
+                                  if (canInteractWithSubtask(subtask)) {
+                                    e.stopPropagation();
+                                    openSubtaskEdit(subtask);
+                                  }
+                                }}
                               >
                                 {subtask.title}
                               </span>
@@ -1545,7 +1559,7 @@ export default function KanbanBoard() {
                       )}
                     </div>
                   ))}
-                  
+
                   {canEdit && (
                     <button
                       onClick={() => {
@@ -1566,7 +1580,7 @@ export default function KanbanBoard() {
                       ➕ Add Task
                     </button>
                   )}
-                  
+
                   {tasks.filter(task => task.columnId === column._id).length === 0 && !canEdit && (
                     <p style={{ color: '#666', textAlign: 'center', margin: '50px 0' }}>
                       No tasks yet
@@ -1580,7 +1594,7 @@ export default function KanbanBoard() {
       </div>
 
       {isCreatingColumn && (
-        <div 
+        <div
           style={{
             position: 'fixed',
             top: 0,
@@ -1608,28 +1622,28 @@ export default function KanbanBoard() {
             maxWidth: '90vw'
           }}>
             <h3>➕ Create New Column</h3>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Column Name:</strong></label>
               <input
                 type="text"
                 placeholder="Enter column name"
                 value={newColumn.name}
-                onChange={(e) => setNewColumn({...newColumn, name: e.target.value})}
+                onChange={(e) => setNewColumn({ ...newColumn, name: e.target.value })}
                 style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
               />
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Color:</strong></label>
               <input
                 type="color"
                 value={newColumn.color}
-                onChange={(e) => setNewColumn({...newColumn, color: e.target.value})}
+                onChange={(e) => setNewColumn({ ...newColumn, color: e.target.value })}
                 style={{ width: '100%', height: '40px', padding: '5px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
               />
             </div>
-            
+
             <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
               <button
                 onClick={() => {
@@ -1643,13 +1657,13 @@ export default function KanbanBoard() {
               <button
                 onClick={createColumn}
                 disabled={!newColumn.name.trim()}
-                style={{ 
-                  padding: '8px 16px', 
-                  background: newColumn.name.trim() ? '#28a745' : '#ccc', 
-                  color: 'white', 
-                  border: 'none', 
-                  borderRadius: '4px', 
-                  cursor: newColumn.name.trim() ? 'pointer' : 'not-allowed' 
+                style={{
+                  padding: '8px 16px',
+                  background: newColumn.name.trim() ? '#28a745' : '#ccc',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
+                  cursor: newColumn.name.trim() ? 'pointer' : 'not-allowed'
                 }}
               >
                 Create Column
@@ -1660,7 +1674,7 @@ export default function KanbanBoard() {
       )}
 
       {(isCreatingTask || editingTask) && (
-        <div 
+        <div
           style={{
             position: 'fixed',
             top: 0,
@@ -1702,7 +1716,7 @@ export default function KanbanBoard() {
             overflowY: 'auto'
           }}>
             <h3>{editingTask ? (canEdit ? '✏️ Edit Task' : '👁️ View Task') : '➕ Create New Task'}</h3>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Task Title:</strong></label>
               {canEdit && editingTask ? (
@@ -1710,7 +1724,7 @@ export default function KanbanBoard() {
                   type="text"
                   placeholder="Enter task title"
                   value={editTask.title}
-                  onChange={(e) => setEditTask({...editTask, title: e.target.value})}
+                  onChange={(e) => setEditTask({ ...editTask, title: e.target.value })}
                   style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
                 />
               ) : canEdit ? (
@@ -1718,7 +1732,7 @@ export default function KanbanBoard() {
                   type="text"
                   placeholder="Enter task title"
                   value={newTask.title}
-                  onChange={(e) => setNewTask({...newTask, title: e.target.value})}
+                  onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
                   style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
                 />
               ) : (
@@ -1727,14 +1741,14 @@ export default function KanbanBoard() {
                 </div>
               )}
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Description:</strong></label>
               {canEdit ? (
                 <textarea
                   placeholder="Enter task description"
                   value={editingTask ? editTask.description : newTask.description}
-                  onChange={(e) => editingTask ? setEditTask({...editTask, description: e.target.value}) : setNewTask({...newTask, description: e.target.value})}
+                  onChange={(e) => editingTask ? setEditTask({ ...editTask, description: e.target.value }) : setNewTask({ ...newTask, description: e.target.value })}
                   rows={3}
                   style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px', resize: 'vertical' }}
                 />
@@ -1744,7 +1758,7 @@ export default function KanbanBoard() {
                 </div>
               )}
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Tags:</strong></label>
               <select
@@ -1769,35 +1783,35 @@ export default function KanbanBoard() {
                   </option>
                 ))}
               </select>
-              
+
               <button
                 onClick={() => {
                   const name = prompt('Enter new tag name:');
                   const color = prompt('Enter color (hex):') || '#6c757d';
                   if (name) createTag(name, color);
                 }}
-                style={{ 
-                  marginTop: '8px', 
-                  padding: '4px 8px', 
-                  background: '#6c757d', 
-                  color: 'white', 
-                  border: 'none', 
-                  borderRadius: '4px', 
+                style={{
+                  marginTop: '8px',
+                  padding: '4px 8px',
+                  background: '#6c757d',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
                   cursor: 'pointer',
                   fontSize: '12px'
                 }}
               >
                 ➕ Create Tag
               </button>
-              
+
               {/* Selected Tags Toolbar */}
               {(editingTask ? editSelectedTags : selectedTags).length > 0 && (
-                <div style={{ 
-                  marginTop: '10px', 
-                  padding: '8px', 
-                  background: '#f8f9fa', 
-                  border: '1px solid #e9ecef', 
-                  borderRadius: '4px' 
+                <div style={{
+                  marginTop: '10px',
+                  padding: '8px',
+                  background: '#f8f9fa',
+                  border: '1px solid #e9ecef',
+                  borderRadius: '4px'
                 }}>
                   <div style={{ fontSize: '12px', color: '#666', marginBottom: '6px', fontWeight: 'bold' }}>Selected Tags:</div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -1818,11 +1832,11 @@ export default function KanbanBoard() {
                           <span>{tag.name}</span>
                           <button
                             onClick={() => editingTask ? setEditSelectedTags(editSelectedTags.filter(id => id !== tagId)) : setSelectedTags(selectedTags.filter(id => id !== tagId))}
-                            style={{ 
-                              background: 'rgba(255,255,255,0.3)', 
-                              border: 'none', 
-                              color: 'white', 
-                              cursor: 'pointer', 
+                            style={{
+                              background: 'rgba(255,255,255,0.3)',
+                              border: 'none',
+                              color: 'white',
+                              cursor: 'pointer',
                               fontSize: '10px',
                               borderRadius: '50%',
                               width: '16px',
@@ -1841,12 +1855,12 @@ export default function KanbanBoard() {
                 </div>
               )}
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Status (Column):</strong></label>
               <select
                 value={editingTask ? editTask.status : (newTask.status || isCreatingTask)}
-                onChange={(e) => editingTask ? setEditTask({...editTask, status: e.target.value}) : setNewTask({...newTask, status: e.target.value})}
+                onChange={(e) => editingTask ? setEditTask({ ...editTask, status: e.target.value }) : setNewTask({ ...newTask, status: e.target.value })}
                 style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
               >
                 {columns.map(column => (
@@ -1856,12 +1870,12 @@ export default function KanbanBoard() {
                 ))}
               </select>
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Assignee:</strong></label>
               <select
                 value={editingTask ? editTask.assignee : newTask.assignee}
-                onChange={(e) => editingTask ? setEditTask({...editTask, assignee: e.target.value}) : setNewTask({...newTask, assignee: e.target.value})}
+                onChange={(e) => editingTask ? setEditTask({ ...editTask, assignee: e.target.value }) : setNewTask({ ...newTask, assignee: e.target.value })}
                 style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
               >
                 <option value="">No assignee</option>
@@ -1872,32 +1886,32 @@ export default function KanbanBoard() {
                 ))}
               </select>
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Due Date:</strong></label>
               <input
                 type="date"
                 value={editingTask ? editTask.dueDate : newTask.dueDate}
-                onChange={(e) => editingTask ? setEditTask({...editTask, dueDate: e.target.value}) : setNewTask({...newTask, dueDate: e.target.value})}
+                onChange={(e) => editingTask ? setEditTask({ ...editTask, dueDate: e.target.value }) : setNewTask({ ...newTask, dueDate: e.target.value })}
                 style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
               />
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Time:</strong></label>
               <input
                 type="time"
                 value={editingTask ? editTask.time : newTask.time}
-                onChange={(e) => editingTask ? setEditTask({...editTask, time: e.target.value}) : setNewTask({...newTask, time: e.target.value})}
+                onChange={(e) => editingTask ? setEditTask({ ...editTask, time: e.target.value }) : setNewTask({ ...newTask, time: e.target.value })}
                 style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
               />
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Priority:</strong></label>
               <select
                 value={editingTask ? editTask.priority : newTask.priority}
-                onChange={(e) => editingTask ? setEditTask({...editTask, priority: e.target.value}) : setNewTask({...newTask, priority: e.target.value})}
+                onChange={(e) => editingTask ? setEditTask({ ...editTask, priority: e.target.value }) : setNewTask({ ...newTask, priority: e.target.value })}
                 style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
               >
                 <option value="">No priority</option>
@@ -1914,13 +1928,13 @@ export default function KanbanBoard() {
                     const color = prompt('Enter color (hex):') || '#007bff';
                     if (name) createPriority(name, color);
                   }}
-                  style={{ 
-                    marginTop: '5px', 
-                    padding: '4px 8px', 
-                    background: '#17a2b8', 
-                    color: 'white', 
-                    border: 'none', 
-                    borderRadius: '4px', 
+                  style={{
+                    marginTop: '5px',
+                    padding: '4px 8px',
+                    background: '#17a2b8',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '4px',
                     cursor: 'pointer',
                     fontSize: '12px'
                   }}
@@ -1929,7 +1943,7 @@ export default function KanbanBoard() {
                 </button>
               )}
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Attachments:</strong></label>
               <div style={{ marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px', padding: '8px', minHeight: '40px', background: 'white' }}>
@@ -1943,9 +1957,9 @@ export default function KanbanBoard() {
                         const currentAttachments = editingTask ? editTask.attachments : newTask.attachments || [];
                         const updatedAttachments = currentAttachments.filter((_, i) => i !== index);
                         if (editingTask) {
-                          setEditTask({...editTask, attachments: updatedAttachments});
+                          setEditTask({ ...editTask, attachments: updatedAttachments });
                         } else {
-                          setNewTask({...newTask, attachments: updatedAttachments});
+                          setNewTask({ ...newTask, attachments: updatedAttachments });
                         }
                       }}
                       style={{ background: 'none', border: 'none', color: '#dc3545', cursor: 'pointer', fontSize: '12px' }}
@@ -1961,12 +1975,12 @@ export default function KanbanBoard() {
                     const files = Array.from(e.target.files);
                     const currentAttachments = editingTask ? editTask.attachments : newTask.attachments || [];
                     const totalSize = [...currentAttachments, ...files].reduce((sum, file) => sum + (file.size || 0), 0);
-                    
+
                     if (totalSize > 5 * 1024 * 1024 * 1024) {
                       alert('Total attachment size cannot exceed 5GB');
                       return;
                     }
-                    
+
                     const newAttachments = files.map(file => ({
                       filename: file.name,
                       originalName: file.name,
@@ -1975,11 +1989,11 @@ export default function KanbanBoard() {
                       uploadedBy: currentUser?._id,
                       uploadedAt: new Date().toISOString()
                     }));
-                    
+
                     if (editingTask) {
-                      setEditTask({...editTask, attachments: [...currentAttachments, ...newAttachments]});
+                      setEditTask({ ...editTask, attachments: [...currentAttachments, ...newAttachments] });
                     } else {
-                      setNewTask({...newTask, attachments: [...currentAttachments, ...newAttachments]});
+                      setNewTask({ ...newTask, attachments: [...currentAttachments, ...newAttachments] });
                     }
                   }}
                   style={{ width: '100%', padding: '4px', fontSize: '12px' }}
@@ -1989,228 +2003,228 @@ export default function KanbanBoard() {
                 </div>
               </div>
             </div>
-            
-            
+
+
             {canEdit && !editingTask && (
-            <div style={{ marginBottom: '15px' }}>
-              <label><strong>Subtasks:</strong></label>
-              <div style={{ marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px', padding: '8px' }}>
-                {newTask.tempSubtasks && newTask.tempSubtasks.length > 0 ? (
-                  newTask.tempSubtasks.map(subtask => (
-                    <div key={subtask.id} style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '6px',
-                      background: '#f8f9fa',
-                      borderRadius: '4px',
-                      marginBottom: '4px'
-                    }}>
-                      <input
-                        type="checkbox"
-                        checked={subtask.completed || false}
-                        onChange={(e) => {
-                          setNewTask({
-                            ...newTask,
-                            tempSubtasks: newTask.tempSubtasks.map(st => 
-                              st.id === subtask.id ? {...st, completed: e.target.checked} : st
-                            )
-                          });
-                        }}
-                        style={{ cursor: 'pointer' }}
-                      />
-                      <span style={{
-                        flex: 1,
-                        textDecoration: subtask.completed ? 'line-through' : 'none',
-                        color: subtask.completed ? '#666' : 'inherit',
-                        fontSize: '12px',
-                        cursor: 'pointer'
-                      }}
-                      onClick={() => {
-                        const tempSubtask = {
-                          _id: subtask.id,
-                          title: subtask.title,
-                          description: '',
-                          priority: '',
-                          assignee: null,
-                          dueDate: null,
-                          tags: [],
-                          completed: subtask.completed || false
-                        };
-                        openSubtaskEdit(tempSubtask);
-                      }}
-                      >
-                        {subtask.title}
-                      </span>
-                      <button
-                        onClick={() => {
-                          setNewTask({
-                            ...newTask,
-                            tempSubtasks: newTask.tempSubtasks.filter(st => st.id !== subtask.id)
-                          });
-                        }}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: '#dc3545',
-                          cursor: 'pointer',
-                          fontSize: '10px'
-                        }}
-                      >
-                        🗑️
-                      </button>
-                    </div>
-                  ))
-                ) : (
-                  <div style={{ color: '#666', fontSize: '12px', textAlign: 'center', padding: '10px' }}>
-                    No subtasks yet
-                  </div>
-                )}
-                <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-                  <input
-                    type="text"
-                    placeholder="Add subtask..."
-                    value={newSubtaskInput}
-                    onChange={(e) => setNewSubtaskInput(e.target.value)}
-                    onKeyPress={(e) => {
-                      if (e.key === 'Enter' && newSubtaskInput.trim()) {
-                        const newSubtaskItem = {
-                          id: Date.now().toString(),
-                          title: newSubtaskInput,
-                          completed: false
-                        };
-                        setNewTask({...newTask, tempSubtasks: [...(newTask.tempSubtasks || []), newSubtaskItem]});
-                        setNewSubtaskInput('');
-                      }
-                    }}
-                    style={{ flex: 1, padding: '6px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
-                  />
-                  <button
-                    onClick={() => {
-                      if (newSubtaskInput.trim()) {
-                        const newSubtaskItem = {
-                          id: Date.now().toString(),
-                          title: newSubtaskInput,
-                          completed: false
-                        };
-                        setNewTask({...newTask, tempSubtasks: [...(newTask.tempSubtasks || []), newSubtaskItem]});
-                        setNewSubtaskInput('');
-                      }
-                    }}
-                    style={{ padding: '6px 12px', background: '#007bff', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
-                  >
-                    + Add
-                  </button>
-                </div>
-              </div>
-            </div>
-            )}
-            
-            {canEdit && !editingTask && (
-            <div style={{ marginBottom: '15px' }}>
-              <label><strong>Checklist:</strong></label>
-              <div style={{ marginTop: '5px' }}>
-                {(newTask.subtasks || []).map((subtask, index) => (
-                  <div key={subtask.id}>
-                    <div style={{ 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      gap: '8px', 
-                      marginBottom: '8px', 
-                      padding: '8px', 
-                      background: subtask.isHeading ? '#e3f2fd' : '#f8f9fa', 
-                      borderRadius: '4px',
-                      marginLeft: subtask.isHeading ? '0px' : '20px',
-                      fontWeight: subtask.isHeading ? 'bold' : 'normal'
-                    }}>
-                      {subtask.isHeading ? (
-                        <span style={{ fontSize: '14px', color: '#1976d2', marginRight: '8px' }}>📋</span>
-                      ) : (
-                        <>
-                          <span style={{ fontSize: '12px', color: '#666', marginRight: '4px' }}>•</span>
-                          <input
-                            type="checkbox"
-                            checked={subtask.completed}
-                            onChange={() => toggleSubtask(subtask.id)}
-                            style={{ cursor: 'pointer' }}
-                          />
-                        </>
-                      )}
-                      <span 
-                        style={{ 
-                          flex: 1, 
-                          textDecoration: subtask.completed && !subtask.isHeading ? 'line-through' : 'none', 
-                          color: subtask.completed && !subtask.isHeading ? '#666' : 'inherit',
-                          cursor: 'default',
-                          fontSize: subtask.isHeading ? '14px' : '12px'
-                        }}
-                      >
-                        {subtask.text}
-                      </span>
-                      <button
-                        onClick={() => removeSubtaskFromChecklist(subtask.id)}
-                        style={{ background: 'none', border: 'none', color: '#dc3545', cursor: 'pointer', fontSize: '12px' }}
-                      >
-                        🗑️
-                      </button>
-                    </div>
-                    {subtask.isHeading && (
-                      <div style={{ display: 'flex', gap: '8px', marginBottom: '8px', marginLeft: '20px' }}>
+              <div style={{ marginBottom: '15px' }}>
+                <label><strong>Subtasks:</strong></label>
+                <div style={{ marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px', padding: '8px' }}>
+                  {newTask.tempSubtasks && newTask.tempSubtasks.length > 0 ? (
+                    newTask.tempSubtasks.map(subtask => (
+                      <div key={subtask.id} style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '6px',
+                        background: '#f8f9fa',
+                        borderRadius: '4px',
+                        marginBottom: '4px'
+                      }}>
                         <input
-                          type="text"
-                          placeholder="Add item to this heading..."
-                          value={newItemForHeading[subtask.id] || ''}
-                          onChange={(e) => setNewItemForHeading({...newItemForHeading, [subtask.id]: e.target.value})}
-                          onKeyPress={(e) => e.key === 'Enter' && addItemToHeading(subtask.id)}
-                          style={{ flex: 1, padding: '6px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
+                          type="checkbox"
+                          checked={subtask.completed || false}
+                          onChange={(e) => {
+                            setNewTask({
+                              ...newTask,
+                              tempSubtasks: newTask.tempSubtasks.map(st =>
+                                st.id === subtask.id ? { ...st, completed: e.target.checked } : st
+                              )
+                            });
+                          }}
+                          style={{ cursor: 'pointer' }}
                         />
-                        <button
-                          onClick={() => addItemToHeading(subtask.id)}
-                          style={{ padding: '6px 12px', background: '#28a745', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
+                        <span style={{
+                          flex: 1,
+                          textDecoration: subtask.completed ? 'line-through' : 'none',
+                          color: subtask.completed ? '#666' : 'inherit',
+                          fontSize: '12px',
+                          cursor: 'pointer'
+                        }}
+                          onClick={() => {
+                            const tempSubtask = {
+                              _id: subtask.id,
+                              title: subtask.title,
+                              description: '',
+                              priority: '',
+                              assignee: null,
+                              dueDate: null,
+                              tags: [],
+                              completed: subtask.completed || false
+                            };
+                            openSubtaskEdit(tempSubtask);
+                          }}
                         >
-                          ➕ Add Item
+                          {subtask.title}
+                        </span>
+                        <button
+                          onClick={() => {
+                            setNewTask({
+                              ...newTask,
+                              tempSubtasks: newTask.tempSubtasks.filter(st => st.id !== subtask.id)
+                            });
+                          }}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#dc3545',
+                            cursor: 'pointer',
+                            fontSize: '10px'
+                          }}
+                        >
+                          🗑️
                         </button>
                       </div>
-                    )}
+                    ))
+                  ) : (
+                    <div style={{ color: '#666', fontSize: '12px', textAlign: 'center', padding: '10px' }}>
+                      No subtasks yet
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                    <input
+                      type="text"
+                      placeholder="Add subtask..."
+                      value={newSubtaskInput}
+                      onChange={(e) => setNewSubtaskInput(e.target.value)}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter' && newSubtaskInput.trim()) {
+                          const newSubtaskItem = {
+                            id: Date.now().toString(),
+                            title: newSubtaskInput,
+                            completed: false
+                          };
+                          setNewTask({ ...newTask, tempSubtasks: [...(newTask.tempSubtasks || []), newSubtaskItem] });
+                          setNewSubtaskInput('');
+                        }
+                      }}
+                      style={{ flex: 1, padding: '6px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
+                    />
+                    <button
+                      onClick={() => {
+                        if (newSubtaskInput.trim()) {
+                          const newSubtaskItem = {
+                            id: Date.now().toString(),
+                            title: newSubtaskInput,
+                            completed: false
+                          };
+                          setNewTask({ ...newTask, tempSubtasks: [...(newTask.tempSubtasks || []), newSubtaskItem] });
+                          setNewSubtaskInput('');
+                        }
+                      }}
+                      style={{ padding: '6px 12px', background: '#007bff', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
+                    >
+                      + Add
+                    </button>
                   </div>
-                ))}
-                <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-                  <input
-                    type="text"
-                    placeholder="Add heading..."
-                    value={newChecklistHeading}
-                    onChange={(e) => setNewChecklistHeading(e.target.value)}
-                    onKeyPress={(e) => e.key === 'Enter' && addChecklistHeading()}
-                    style={{ flex: 1, padding: '6px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
-                  />
-                  <button
-                    onClick={addChecklistHeading}
-                    style={{ padding: '6px 12px', background: '#1976d2', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
-                  >
-                    📋 Heading
-                  </button>
-                </div>
-                <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-                  <input
-                    type="text"
-                    placeholder="Add checklist item..."
-                    value={newSubtask}
-                    onChange={(e) => setNewSubtask(e.target.value)}
-                    onKeyPress={(e) => e.key === 'Enter' && addSubtask()}
-                    style={{ flex: 1, padding: '6px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
-                  />
-                  <button
-                    onClick={addSubtask}
-                    style={{ padding: '6px 12px', background: '#007bff', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
-                  >
-                    ➕ Item
-                  </button>
                 </div>
               </div>
-            </div>
             )}
-            
-            
+
+            {canEdit && !editingTask && (
+              <div style={{ marginBottom: '15px' }}>
+                <label><strong>Checklist:</strong></label>
+                <div style={{ marginTop: '5px' }}>
+                  {(newTask.subtasks || []).map((subtask, index) => (
+                    <div key={subtask.id}>
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        marginBottom: '8px',
+                        padding: '8px',
+                        background: subtask.isHeading ? '#e3f2fd' : '#f8f9fa',
+                        borderRadius: '4px',
+                        marginLeft: subtask.isHeading ? '0px' : '20px',
+                        fontWeight: subtask.isHeading ? 'bold' : 'normal'
+                      }}>
+                        {subtask.isHeading ? (
+                          <span style={{ fontSize: '14px', color: '#1976d2', marginRight: '8px' }}>📋</span>
+                        ) : (
+                          <>
+                            <span style={{ fontSize: '12px', color: '#666', marginRight: '4px' }}>•</span>
+                            <input
+                              type="checkbox"
+                              checked={subtask.completed}
+                              onChange={() => toggleSubtask(subtask.id)}
+                              style={{ cursor: 'pointer' }}
+                            />
+                          </>
+                        )}
+                        <span
+                          style={{
+                            flex: 1,
+                            textDecoration: subtask.completed && !subtask.isHeading ? 'line-through' : 'none',
+                            color: subtask.completed && !subtask.isHeading ? '#666' : 'inherit',
+                            cursor: 'default',
+                            fontSize: subtask.isHeading ? '14px' : '12px'
+                          }}
+                        >
+                          {subtask.text}
+                        </span>
+                        <button
+                          onClick={() => removeSubtaskFromChecklist(subtask.id)}
+                          style={{ background: 'none', border: 'none', color: '#dc3545', cursor: 'pointer', fontSize: '12px' }}
+                        >
+                          🗑️
+                        </button>
+                      </div>
+                      {subtask.isHeading && (
+                        <div style={{ display: 'flex', gap: '8px', marginBottom: '8px', marginLeft: '20px' }}>
+                          <input
+                            type="text"
+                            placeholder="Add item to this heading..."
+                            value={newItemForHeading[subtask.id] || ''}
+                            onChange={(e) => setNewItemForHeading({ ...newItemForHeading, [subtask.id]: e.target.value })}
+                            onKeyPress={(e) => e.key === 'Enter' && addItemToHeading(subtask.id)}
+                            style={{ flex: 1, padding: '6px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
+                          />
+                          <button
+                            onClick={() => addItemToHeading(subtask.id)}
+                            style={{ padding: '6px 12px', background: '#28a745', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
+                          >
+                            ➕ Add Item
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                    <input
+                      type="text"
+                      placeholder="Add heading..."
+                      value={newChecklistHeading}
+                      onChange={(e) => setNewChecklistHeading(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && addChecklistHeading()}
+                      style={{ flex: 1, padding: '6px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
+                    />
+                    <button
+                      onClick={addChecklistHeading}
+                      style={{ padding: '6px 12px', background: '#1976d2', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
+                    >
+                      📋 Heading
+                    </button>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                    <input
+                      type="text"
+                      placeholder="Add checklist item..."
+                      value={newSubtask}
+                      onChange={(e) => setNewSubtask(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && addSubtask()}
+                      style={{ flex: 1, padding: '6px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
+                    />
+                    <button
+                      onClick={addSubtask}
+                      style={{ padding: '6px 12px', background: '#007bff', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
+                    >
+                      ➕ Item
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+
             {canEdit && editingTask && (
               <div style={{ marginBottom: '15px' }}>
                 <label><strong>Subtasks:</strong></label>
@@ -2239,7 +2253,7 @@ export default function KanbanBoard() {
                           fontSize: '12px',
                           cursor: 'pointer'
                         }}
-                        onClick={() => openSubtaskEdit(subtask)}
+                          onClick={() => openSubtaskEdit(subtask)}
                         >
                           {subtask.title}
                         </span>
@@ -2291,111 +2305,111 @@ export default function KanbanBoard() {
                 </div>
               </div>
             )}
-            
+
             {canEdit && editingTask && (
-            <div style={{ marginBottom: '15px' }}>
-              <label><strong>Checklist:</strong></label>
-              <div style={{ marginTop: '5px' }}>
-                {(editTask.subtasks || []).map((subtask, index) => (
-                  <div key={subtask.id}>
-                    <div style={{ 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      gap: '8px', 
-                      marginBottom: '8px', 
-                      padding: '8px', 
-                      background: subtask.isHeading ? '#e3f2fd' : '#f8f9fa', 
-                      borderRadius: '4px',
-                      marginLeft: subtask.isHeading ? '0px' : '20px',
-                      fontWeight: subtask.isHeading ? 'bold' : 'normal'
-                    }}>
-                      {subtask.isHeading ? (
-                        <span style={{ fontSize: '14px', color: '#1976d2', marginRight: '8px' }}>📋</span>
-                      ) : (
-                        <>
-                          <span style={{ fontSize: '12px', color: '#666', marginRight: '4px' }}>•</span>
-                          <input
-                            type="checkbox"
-                            checked={subtask.completed}
-                            onChange={() => toggleSubtask(subtask.id)}
-                            style={{ cursor: 'pointer' }}
-                          />
-                        </>
-                      )}
-                      <span 
-                        style={{ 
-                          flex: 1, 
-                          textDecoration: subtask.completed && !subtask.isHeading ? 'line-through' : 'none', 
-                          color: subtask.completed && !subtask.isHeading ? '#666' : 'inherit',
-                          cursor: 'default',
-                          fontSize: subtask.isHeading ? '14px' : '12px'
-                        }}
-                      >
-                        {subtask.text}
-                      </span>
-                      <button
-                        onClick={() => removeSubtaskFromChecklist(subtask.id)}
-                        style={{ background: 'none', border: 'none', color: '#dc3545', cursor: 'pointer', fontSize: '12px' }}
-                      >
-                        🗑️
-                      </button>
-                    </div>
-                    {subtask.isHeading && (
-                      <div style={{ display: 'flex', gap: '8px', marginBottom: '8px', marginLeft: '20px' }}>
-                        <input
-                          type="text"
-                          placeholder="Add item to this heading..."
-                          value={newItemForHeading[subtask.id] || ''}
-                          onChange={(e) => setNewItemForHeading({...newItemForHeading, [subtask.id]: e.target.value})}
-                          onKeyPress={(e) => e.key === 'Enter' && addItemToHeading(subtask.id)}
-                          style={{ flex: 1, padding: '6px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
-                        />
-                        <button
-                          onClick={() => addItemToHeading(subtask.id)}
-                          style={{ padding: '6px 12px', background: '#28a745', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
+              <div style={{ marginBottom: '15px' }}>
+                <label><strong>Checklist:</strong></label>
+                <div style={{ marginTop: '5px' }}>
+                  {(editTask.subtasks || []).map((subtask, index) => (
+                    <div key={subtask.id}>
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        marginBottom: '8px',
+                        padding: '8px',
+                        background: subtask.isHeading ? '#e3f2fd' : '#f8f9fa',
+                        borderRadius: '4px',
+                        marginLeft: subtask.isHeading ? '0px' : '20px',
+                        fontWeight: subtask.isHeading ? 'bold' : 'normal'
+                      }}>
+                        {subtask.isHeading ? (
+                          <span style={{ fontSize: '14px', color: '#1976d2', marginRight: '8px' }}>📋</span>
+                        ) : (
+                          <>
+                            <span style={{ fontSize: '12px', color: '#666', marginRight: '4px' }}>•</span>
+                            <input
+                              type="checkbox"
+                              checked={subtask.completed}
+                              onChange={() => toggleSubtask(subtask.id)}
+                              style={{ cursor: 'pointer' }}
+                            />
+                          </>
+                        )}
+                        <span
+                          style={{
+                            flex: 1,
+                            textDecoration: subtask.completed && !subtask.isHeading ? 'line-through' : 'none',
+                            color: subtask.completed && !subtask.isHeading ? '#666' : 'inherit',
+                            cursor: 'default',
+                            fontSize: subtask.isHeading ? '14px' : '12px'
+                          }}
                         >
-                          ➕ Add Item
+                          {subtask.text}
+                        </span>
+                        <button
+                          onClick={() => removeSubtaskFromChecklist(subtask.id)}
+                          style={{ background: 'none', border: 'none', color: '#dc3545', cursor: 'pointer', fontSize: '12px' }}
+                        >
+                          🗑️
                         </button>
                       </div>
-                    )}
+                      {subtask.isHeading && (
+                        <div style={{ display: 'flex', gap: '8px', marginBottom: '8px', marginLeft: '20px' }}>
+                          <input
+                            type="text"
+                            placeholder="Add item to this heading..."
+                            value={newItemForHeading[subtask.id] || ''}
+                            onChange={(e) => setNewItemForHeading({ ...newItemForHeading, [subtask.id]: e.target.value })}
+                            onKeyPress={(e) => e.key === 'Enter' && addItemToHeading(subtask.id)}
+                            style={{ flex: 1, padding: '6px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
+                          />
+                          <button
+                            onClick={() => addItemToHeading(subtask.id)}
+                            style={{ padding: '6px 12px', background: '#28a745', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
+                          >
+                            ➕ Add Item
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                    <input
+                      type="text"
+                      placeholder="Add heading..."
+                      value={newChecklistHeading}
+                      onChange={(e) => setNewChecklistHeading(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && addChecklistHeading()}
+                      style={{ flex: 1, padding: '6px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
+                    />
+                    <button
+                      onClick={addChecklistHeading}
+                      style={{ padding: '6px 12px', background: '#1976d2', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
+                    >
+                      📋 Heading
+                    </button>
                   </div>
-                ))}
-                <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-                  <input
-                    type="text"
-                    placeholder="Add heading..."
-                    value={newChecklistHeading}
-                    onChange={(e) => setNewChecklistHeading(e.target.value)}
-                    onKeyPress={(e) => e.key === 'Enter' && addChecklistHeading()}
-                    style={{ flex: 1, padding: '6px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
-                  />
-                  <button
-                    onClick={addChecklistHeading}
-                    style={{ padding: '6px 12px', background: '#1976d2', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
-                  >
-                    📋 Heading
-                  </button>
-                </div>
-                <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-                  <input
-                    type="text"
-                    placeholder="Add checklist item..."
-                    value={newSubtask}
-                    onChange={(e) => setNewSubtask(e.target.value)}
-                    onKeyPress={(e) => e.key === 'Enter' && addSubtask()}
-                    style={{ flex: 1, padding: '6px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
-                  />
-                  <button
-                    onClick={addSubtask}
-                    style={{ padding: '6px 12px', background: '#007bff', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
-                  >
-                    ➕ Item
-                  </button>
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+                    <input
+                      type="text"
+                      placeholder="Add checklist item..."
+                      value={newSubtask}
+                      onChange={(e) => setNewSubtask(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && addSubtask()}
+                      style={{ flex: 1, padding: '6px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
+                    />
+                    <button
+                      onClick={addSubtask}
+                      style={{ padding: '6px 12px', background: '#007bff', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
+                    >
+                      ➕ Item
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
             )}
-            
+
             {!canEdit && editingTask && getVisibleSubtasks(editingTask._id).length > 0 && (
               <div style={{ marginBottom: '15px' }}>
                 <label><strong>Subtasks:</strong></label>
@@ -2430,7 +2444,7 @@ export default function KanbanBoard() {
                         fontSize: '12px',
                         cursor: 'pointer'
                       }}
-                      onClick={() => openSubtaskEdit(subtask)}
+                        onClick={() => openSubtaskEdit(subtask)}
                       >
                         {subtask.title}
                       </span>
@@ -2439,7 +2453,7 @@ export default function KanbanBoard() {
                 </div>
               </div>
             )}
-            
+
             {editingTask && (
               <div style={{ marginBottom: '15px' }}>
                 <label><strong>Comments:</strong></label>
@@ -2522,7 +2536,7 @@ export default function KanbanBoard() {
                           </div>
                         </div>
                       ) : (
-                        <div 
+                        <div
                           style={{ fontSize: '12px', lineHeight: '1.4' }}
                           dangerouslySetInnerHTML={{ __html: formatCommentText(comment.text) }}
                         />
@@ -2566,7 +2580,7 @@ export default function KanbanBoard() {
                 </div>
               </div>
             )}
-            
+
             <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
               <button
                 onClick={() => {
@@ -2592,12 +2606,12 @@ export default function KanbanBoard() {
               <button
                 onClick={() => editingTask ? updateTask() : createTask(isCreatingTask)}
                 disabled={editingTask ? !editTask.title.trim() : !newTask.title.trim()}
-                style={{ 
-                  padding: '8px 16px', 
-                  background: (editingTask ? editTask.title.trim() : newTask.title.trim()) ? '#28a745' : '#ccc', 
-                  color: 'white', 
-                  border: 'none', 
-                  borderRadius: '4px', 
+                style={{
+                  padding: '8px 16px',
+                  background: (editingTask ? editTask.title.trim() : newTask.title.trim()) ? '#28a745' : '#ccc',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
                   cursor: (editingTask ? editTask.title.trim() : newTask.title.trim()) ? 'pointer' : 'not-allowed',
                   display: canEdit ? 'block' : 'none'
                 }}
@@ -2610,7 +2624,7 @@ export default function KanbanBoard() {
       )}
 
       {editingSubtask && (
-        <div 
+        <div
           style={{
             position: 'fixed',
             top: 0,
@@ -2641,7 +2655,7 @@ export default function KanbanBoard() {
             overflowY: 'auto'
           }}>
             <h3>{canEdit ? '✏️ Edit Subtask' : '👁️ View Subtask'}</h3>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Task Title:</strong></label>
               {canEdit ? (
@@ -2649,7 +2663,7 @@ export default function KanbanBoard() {
                   type="text"
                   placeholder="Enter subtask title"
                   value={editSubtaskData.title}
-                  onChange={(e) => setEditSubtaskData({...editSubtaskData, title: e.target.value})}
+                  onChange={(e) => setEditSubtaskData({ ...editSubtaskData, title: e.target.value })}
                   style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
                 />
               ) : (
@@ -2658,14 +2672,14 @@ export default function KanbanBoard() {
                 </div>
               )}
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Description:</strong></label>
               {canEdit ? (
                 <textarea
                   placeholder="Enter subtask description"
                   value={editSubtaskData.description}
-                  onChange={(e) => setEditSubtaskData({...editSubtaskData, description: e.target.value})}
+                  onChange={(e) => setEditSubtaskData({ ...editSubtaskData, description: e.target.value })}
                   rows={3}
                   style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px', resize: 'vertical' }}
                 />
@@ -2675,7 +2689,7 @@ export default function KanbanBoard() {
                 </div>
               )}
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Tags:</strong></label>
               <div style={{ marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px', padding: '8px', minHeight: '40px', background: 'white' }}>
@@ -2697,13 +2711,13 @@ export default function KanbanBoard() {
                 </select>
               </div>
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Assignee:</strong></label>
               {canEdit ? (
                 <select
                   value={editSubtaskData.assignee}
-                  onChange={(e) => setEditSubtaskData({...editSubtaskData, assignee: e.target.value})}
+                  onChange={(e) => setEditSubtaskData({ ...editSubtaskData, assignee: e.target.value })}
                   style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
                 >
                   <option value="">No assignee</option>
@@ -2719,14 +2733,14 @@ export default function KanbanBoard() {
                 </div>
               )}
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Due Date:</strong></label>
               {canEdit ? (
                 <input
                   type="date"
                   value={editSubtaskData.dueDate}
-                  onChange={(e) => setEditSubtaskData({...editSubtaskData, dueDate: e.target.value})}
+                  onChange={(e) => setEditSubtaskData({ ...editSubtaskData, dueDate: e.target.value })}
                   style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
                 />
               ) : (
@@ -2735,13 +2749,13 @@ export default function KanbanBoard() {
                 </div>
               )}
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Priority:</strong></label>
               {canEdit ? (
                 <select
                   value={editSubtaskData.priority}
-                  onChange={(e) => setEditSubtaskData({...editSubtaskData, priority: e.target.value})}
+                  onChange={(e) => setEditSubtaskData({ ...editSubtaskData, priority: e.target.value })}
                   style={{ width: '100%', padding: '8px', marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px' }}
                 >
                   <option value="">No priority</option>
@@ -2757,7 +2771,7 @@ export default function KanbanBoard() {
                 </div>
               )}
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Attachments:</strong></label>
               <div style={{ marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px', padding: '8px', minHeight: '40px', background: 'white' }}>
@@ -2770,7 +2784,7 @@ export default function KanbanBoard() {
                       <button
                         onClick={() => {
                           const updatedAttachments = editSubtaskData.attachments.filter((_, i) => i !== index);
-                          setEditSubtaskData({...editSubtaskData, attachments: updatedAttachments});
+                          setEditSubtaskData({ ...editSubtaskData, attachments: updatedAttachments });
                         }}
                         style={{ background: 'none', border: 'none', color: '#dc3545', cursor: 'pointer', fontSize: '12px' }}
                       >
@@ -2787,12 +2801,12 @@ export default function KanbanBoard() {
                       const files = Array.from(e.target.files);
                       const currentAttachments = editSubtaskData.attachments || [];
                       const totalSize = [...currentAttachments, ...files].reduce((sum, file) => sum + (file.size || 0), 0);
-                      
+
                       if (totalSize > 5 * 1024 * 1024 * 1024) {
                         alert('Total attachment size cannot exceed 5GB');
                         return;
                       }
-                      
+
                       const newAttachments = files.map(file => ({
                         filename: file.name,
                         originalName: file.name,
@@ -2801,8 +2815,8 @@ export default function KanbanBoard() {
                         uploadedBy: currentUser?._id,
                         uploadedAt: new Date().toISOString()
                       }));
-                      
-                      setEditSubtaskData({...editSubtaskData, attachments: [...currentAttachments, ...newAttachments]});
+
+                      setEditSubtaskData({ ...editSubtaskData, attachments: [...currentAttachments, ...newAttachments] });
                     }}
                     style={{ width: '100%', padding: '4px', fontSize: '12px' }}
                   />
@@ -2812,7 +2826,7 @@ export default function KanbanBoard() {
                 </div>
               </div>
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Subtasks:</strong></label>
               <div style={{ marginTop: '5px', border: '1px solid #ddd', borderRadius: '4px', padding: '8px' }}>
@@ -2833,8 +2847,8 @@ export default function KanbanBoard() {
                         onChange={(e) => {
                           setEditSubtaskData({
                             ...editSubtaskData,
-                            subtasks: editSubtaskData.subtasks.map(st => 
-                              st.id === subtask.id ? {...st, completed: e.target.checked} : st
+                            subtasks: editSubtaskData.subtasks.map(st =>
+                              st.id === subtask.id ? { ...st, completed: e.target.checked } : st
                             )
                           });
                         }}
@@ -2889,7 +2903,7 @@ export default function KanbanBoard() {
                             title: newSubtaskInput,
                             completed: false
                           };
-                          setEditSubtaskData({...editSubtaskData, subtasks: [...(editSubtaskData.subtasks || []), newSubtaskItem]});
+                          setEditSubtaskData({ ...editSubtaskData, subtasks: [...(editSubtaskData.subtasks || []), newSubtaskItem] });
                           setNewSubtaskInput('');
                         }
                       }}
@@ -2903,7 +2917,7 @@ export default function KanbanBoard() {
                             title: newSubtaskInput,
                             completed: false
                           };
-                          setEditSubtaskData({...editSubtaskData, subtasks: [...(editSubtaskData.subtasks || []), newSubtaskItem]});
+                          setEditSubtaskData({ ...editSubtaskData, subtasks: [...(editSubtaskData.subtasks || []), newSubtaskItem] });
                           setNewSubtaskInput('');
                         }
                       }}
@@ -2915,19 +2929,19 @@ export default function KanbanBoard() {
                 )}
               </div>
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Checklist:</strong></label>
               <div style={{ marginTop: '5px' }}>
                 {(editSubtaskData.checklist || []).map((item, index) => (
                   <div key={item.id}>
-                    <div style={{ 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      gap: '8px', 
-                      marginBottom: '8px', 
-                      padding: '8px', 
-                      background: item.isHeading ? '#e3f2fd' : '#f8f9fa', 
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      marginBottom: '8px',
+                      padding: '8px',
+                      background: item.isHeading ? '#e3f2fd' : '#f8f9fa',
                       borderRadius: '4px',
                       marginLeft: item.isHeading ? '0px' : '20px',
                       fontWeight: item.isHeading ? 'bold' : 'normal'
@@ -2943,8 +2957,8 @@ export default function KanbanBoard() {
                             onChange={() => {
                               setEditSubtaskData({
                                 ...editSubtaskData,
-                                checklist: editSubtaskData.checklist.map(ci => 
-                                  ci.id === item.id ? {...ci, completed: !ci.completed} : ci
+                                checklist: editSubtaskData.checklist.map(ci =>
+                                  ci.id === item.id ? { ...ci, completed: !ci.completed } : ci
                                 )
                               });
                             }}
@@ -2953,10 +2967,10 @@ export default function KanbanBoard() {
                           />
                         </>
                       )}
-                      <span 
-                        style={{ 
-                          flex: 1, 
-                          textDecoration: item.completed && !item.isHeading ? 'line-through' : 'none', 
+                      <span
+                        style={{
+                          flex: 1,
+                          textDecoration: item.completed && !item.isHeading ? 'line-through' : 'none',
                           color: item.completed && !item.isHeading ? '#666' : 'inherit',
                           cursor: 'default',
                           fontSize: item.isHeading ? '14px' : '12px'
@@ -2984,7 +2998,7 @@ export default function KanbanBoard() {
                           type="text"
                           placeholder="Add item to this heading..."
                           value={newItemForHeading[item.id] || ''}
-                          onChange={(e) => setNewItemForHeading({...newItemForHeading, [item.id]: e.target.value})}
+                          onChange={(e) => setNewItemForHeading({ ...newItemForHeading, [item.id]: e.target.value })}
                           onKeyPress={(e) => {
                             if (e.key === 'Enter' && newItemForHeading[item.id]?.trim()) {
                               const newItem = {
@@ -2998,8 +3012,8 @@ export default function KanbanBoard() {
                               const headingIndex = currentChecklist.findIndex(ci => ci.id === item.id);
                               const updatedChecklist = [...currentChecklist];
                               updatedChecklist.splice(headingIndex + 1, 0, newItem);
-                              setEditSubtaskData({...editSubtaskData, checklist: updatedChecklist});
-                              setNewItemForHeading({...newItemForHeading, [item.id]: ''});
+                              setEditSubtaskData({ ...editSubtaskData, checklist: updatedChecklist });
+                              setNewItemForHeading({ ...newItemForHeading, [item.id]: '' });
                             }
                           }}
                           style={{ flex: 1, padding: '6px', border: '1px solid #ddd', borderRadius: '4px', fontSize: '12px' }}
@@ -3018,8 +3032,8 @@ export default function KanbanBoard() {
                               const headingIndex = currentChecklist.findIndex(ci => ci.id === item.id);
                               const updatedChecklist = [...currentChecklist];
                               updatedChecklist.splice(headingIndex + 1, 0, newItem);
-                              setEditSubtaskData({...editSubtaskData, checklist: updatedChecklist});
-                              setNewItemForHeading({...newItemForHeading, [item.id]: ''});
+                              setEditSubtaskData({ ...editSubtaskData, checklist: updatedChecklist });
+                              setNewItemForHeading({ ...newItemForHeading, [item.id]: '' });
                             }
                           }}
                           style={{ padding: '6px 12px', background: '#28a745', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '12px' }}
@@ -3046,7 +3060,7 @@ export default function KanbanBoard() {
                               completed: false,
                               isHeading: true
                             };
-                            setEditSubtaskData({...editSubtaskData, checklist: [...(editSubtaskData.checklist || []), heading]});
+                            setEditSubtaskData({ ...editSubtaskData, checklist: [...(editSubtaskData.checklist || []), heading] });
                             setNewChecklistHeading('');
                           }
                         }}
@@ -3061,7 +3075,7 @@ export default function KanbanBoard() {
                               completed: false,
                               isHeading: true
                             };
-                            setEditSubtaskData({...editSubtaskData, checklist: [...(editSubtaskData.checklist || []), heading]});
+                            setEditSubtaskData({ ...editSubtaskData, checklist: [...(editSubtaskData.checklist || []), heading] });
                             setNewChecklistHeading('');
                           }
                         }}
@@ -3084,7 +3098,7 @@ export default function KanbanBoard() {
                               completed: false,
                               isHeading: false
                             };
-                            setEditSubtaskData({...editSubtaskData, checklist: [...(editSubtaskData.checklist || []), item]});
+                            setEditSubtaskData({ ...editSubtaskData, checklist: [...(editSubtaskData.checklist || []), item] });
                             setNewSubtask('');
                           }
                         }}
@@ -3099,7 +3113,7 @@ export default function KanbanBoard() {
                               completed: false,
                               isHeading: false
                             };
-                            setEditSubtaskData({...editSubtaskData, checklist: [...(editSubtaskData.checklist || []), item]});
+                            setEditSubtaskData({ ...editSubtaskData, checklist: [...(editSubtaskData.checklist || []), item] });
                             setNewSubtask('');
                           }
                         }}
@@ -3112,7 +3126,7 @@ export default function KanbanBoard() {
                 )}
               </div>
             </div>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label><strong>Comments:</strong></label>
               <div style={{ marginTop: '5px', maxHeight: '200px', overflowY: 'auto', border: '1px solid #ddd', borderRadius: '4px', padding: '8px' }}>
@@ -3194,7 +3208,7 @@ export default function KanbanBoard() {
                         </div>
                       </div>
                     ) : (
-                      <div 
+                      <div
                         style={{ fontSize: '12px', lineHeight: '1.4' }}
                         dangerouslySetInnerHTML={{ __html: formatCommentText(comment.text) }}
                       />
@@ -3237,7 +3251,7 @@ export default function KanbanBoard() {
                 Available users: {team.map(member => `@${member.username}`).join(', ')}
               </div>
             </div>
-            
+
             {/* Tick button for subtask completion */}
             {!canEdit && (editingSubtask?.assignee?._id === currentUser?._id) && (
               <div style={{ marginBottom: '15px', textAlign: 'center' }}>
@@ -3260,7 +3274,7 @@ export default function KanbanBoard() {
                 </button>
               </div>
             )}
-            
+
             <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
               <button
                 onClick={() => {
@@ -3276,13 +3290,13 @@ export default function KanbanBoard() {
                 <button
                   onClick={updateSubtaskData}
                   disabled={!editSubtaskData.title.trim()}
-                  style={{ 
-                    padding: '8px 16px', 
-                    background: editSubtaskData.title.trim() ? '#28a745' : '#ccc', 
-                    color: 'white', 
-                    border: 'none', 
-                    borderRadius: '4px', 
-                    cursor: editSubtaskData.title.trim() ? 'pointer' : 'not-allowed' 
+                  style={{
+                    padding: '8px 16px',
+                    background: editSubtaskData.title.trim() ? '#28a745' : '#ccc',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: editSubtaskData.title.trim() ? 'pointer' : 'not-allowed'
                   }}
                 >
                   Update Subtask
@@ -3294,7 +3308,7 @@ export default function KanbanBoard() {
       )}
 
       {showCompletionModal && (
-        <div 
+        <div
           style={{
             position: 'fixed',
             top: 0,
@@ -3324,7 +3338,7 @@ export default function KanbanBoard() {
           }}>
             <h3>✅ Task Completed!</h3>
             <p><strong>{showCompletionModal.title}</strong> has been marked as completed.</p>
-            
+
             <div style={{ marginBottom: '15px' }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <input
@@ -3335,7 +3349,7 @@ export default function KanbanBoard() {
                 <span>Schedule a review meeting?</span>
               </label>
             </div>
-            
+
             {scheduleReview && (
               <div style={{ marginBottom: '15px' }}>
                 <label><strong>Available Time Slots:</strong></label>
@@ -3353,7 +3367,7 @@ export default function KanbanBoard() {
                 </select>
               </div>
             )}
-            
+
             <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
               <button
                 onClick={() => {
@@ -3368,12 +3382,12 @@ export default function KanbanBoard() {
               <button
                 onClick={completeTask}
                 disabled={scheduleReview && !selectedSlot}
-                style={{ 
-                  padding: '8px 16px', 
-                  background: (scheduleReview && !selectedSlot) ? '#ccc' : '#28a745', 
-                  color: 'white', 
-                  border: 'none', 
-                  borderRadius: '4px', 
+                style={{
+                  padding: '8px 16px',
+                  background: (scheduleReview && !selectedSlot) ? '#ccc' : '#28a745',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
                   cursor: (scheduleReview && !selectedSlot) ? 'not-allowed' : 'pointer'
                 }}
               >

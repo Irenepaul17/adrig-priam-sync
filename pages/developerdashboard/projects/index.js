@@ -17,7 +17,7 @@ export default function DeveloperProjects() {
         setShowProfile(false);
       }
     };
-    
+
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showProfile]);
@@ -26,7 +26,7 @@ export default function DeveloperProjects() {
     const user = JSON.parse(localStorage.getItem('user') || '{}');
     console.log('Developer Dashboard - Current user:', user);
     setCurrentUser(user);
-    
+
     if (user._id && user.role) {
       console.log('Fetching projects for userId:', user._id, 'role:', user.role);
       fetch(`/api/projects?userId=${user._id}&userRole=${user.role}`)
@@ -46,8 +46,8 @@ export default function DeveloperProjects() {
   }, []);
 
   const logout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    localStorage.clear();
+    sessionStorage.clear();
     router.push('/');
   };
 
@@ -66,18 +66,29 @@ export default function DeveloperProjects() {
         <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
           <Link href={getApiEndpoint('projects', currentUser?.role)} style={{ color: 'white', textDecoration: 'none', padding: '8px 16px', borderRadius: '4px', background: '#495057' }}>Projects</Link>
           <Link href={getApiEndpoint('messages', currentUser?.role)} style={{ color: 'white', textDecoration: 'none', padding: '8px 16px', borderRadius: '4px' }}>Messages</Link>
+          <Link
+            href="/users"
+            style={{
+              color: 'white',
+              textDecoration: 'none',
+              padding: '8px 16px',
+              borderRadius: '4px'
+            }}
+          >
+            💬 Chat
+          </Link>
           <Link href={getApiEndpoint('calendar', currentUser?.role)} style={{ color: 'white', textDecoration: 'none', padding: '8px 16px', borderRadius: '4px' }}>📅 Calendar</Link>
           <NotificationBell userRole="developer" />
           <div style={{ position: 'relative' }} className="profile-dropdown">
             <button
               onClick={() => setShowProfile(!showProfile)}
-              style={{ 
-                background: 'rgba(255,255,255,0.1)', 
-                color: 'white', 
-                border: '2px solid rgba(255,255,255,0.5)', 
-                borderRadius: '50%', 
-                width: '40px', 
-                height: '40px', 
+              style={{
+                background: 'rgba(255,255,255,0.1)',
+                color: 'white',
+                border: '2px solid rgba(255,255,255,0.5)',
+                borderRadius: '50%',
+                width: '40px',
+                height: '40px',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
@@ -143,7 +154,7 @@ export default function DeveloperProjects() {
               </div>
               <div style={{ display: 'flex', gap: '10px' }}>
                 {project.status !== 'Completed' && (
-                  <button 
+                  <button
                     onClick={() => {
                       localStorage.setItem('selectedProjectId', project._id);
                       router.push(getApiEndpoint('projects/calendar', currentUser?.role));
@@ -153,7 +164,7 @@ export default function DeveloperProjects() {
                     📅 Calendar
                   </button>
                 )}
-                <button 
+                <button
                   onClick={() => {
                     localStorage.setItem('selectedProjectId', project._id);
                     router.push(getApiEndpoint('projects/board', currentUser?.role));
@@ -162,7 +173,7 @@ export default function DeveloperProjects() {
                 >
                   📋 Board
                 </button>
-                <button 
+                <button
                   onClick={() => {
                     localStorage.setItem('selectedProjectId', project._id);
                     router.push(getApiEndpoint('projects/view', currentUser?.role));

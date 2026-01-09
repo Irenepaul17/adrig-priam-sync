@@ -45,7 +45,8 @@ export default function AdminProjects() {
   };
 
   const logout = () => {
-    localStorage.removeItem('token');
+    localStorage.clear();
+    sessionStorage.clear();
     router.push('/');
   };
 
@@ -123,13 +124,13 @@ export default function AdminProjects() {
                         </td>
                         <td style={{ padding: '15px', textAlign: 'center' }}>
                           <div style={{ display: 'flex', gap: '5px', justifyContent: 'center' }}>
-                            <button 
+                            <button
                               onClick={() => router.push(getApiEndpoint(`projects/edit/${project._id}`, currentUser?.role))}
                               style={{ background: '#ffc107', color: 'black', border: 'none', padding: '5px 10px', borderRadius: '3px', cursor: 'pointer', fontSize: '12px' }}
                             >
                               Edit
                             </button>
-                            <button 
+                            <button
                               onClick={() => deleteProject(project._id)}
                               style={{ background: '#dc3545', color: 'white', border: 'none', padding: '5px 10px', borderRadius: '3px', cursor: 'pointer', fontSize: '12px' }}
                             >

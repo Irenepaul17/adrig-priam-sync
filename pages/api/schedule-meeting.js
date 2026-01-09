@@ -2,6 +2,7 @@ import dbConnect from '../../lib/db';
 import { scheduleMeeting } from '../../lib/meetingScheduler';
 import { sendMeetingNotification, getRoleEmails } from '../../lib/emailService';
 import { createNotification } from '../../lib/notificationService';
+import { notifyUser } from '../../lib/notify';
 import { generateProjectRoomName } from '../../lib/jitsiAuth';
 
 export default async function handler(req, res) {
@@ -12,7 +13,7 @@ export default async function handler(req, res) {
   try {
     console.log('🚀 Starting meeting scheduling...');
     console.log('Request body:', req.body);
-    
+
     await dbConnect();
     console.log('✅ Database connected');
 
@@ -39,7 +40,7 @@ export default async function handler(req, res) {
 
     // Send email notifications
     console.log('📧 Starting email notifications...');
-    
+
     // Get registered users from database only
     const { User } = await import('../../lib/db');
     const registeredUsers = await User.find({}, 'username email role').lean();
@@ -50,16 +51,16 @@ export default async function handler(req, res) {
       role: user.role.charAt(0).toUpperCase() + user.role.slice(1).replace('_', ' '),
       email: user.email
     }));
-    
+
     // Map participant IDs to actual registered user emails
     const emails = participants.map(participantId => {
       const user = teamMembers.find(member => member.id === participantId);
       return user ? user.email : null;
     }).filter(Boolean);
-    
+
     console.log('📧 Participant IDs:', participants);
     console.log('📧 Email addresses:', emails);
-    
+
     const meetingDetails = {
       projectName,
       date,
@@ -86,12 +87,12 @@ export default async function handler(req, res) {
 
     // Send in-app notifications
     console.log('🔔 Starting in-app notifications...');
-    const roles = participants.includes('all_roles') 
+    const roles = participants.includes('all_roles')
       ? ['client', 'director', 'project_manager', 'developer', 'tester', 'crm']
       : participants;
-    
+
     console.log('🔔 Notification roles:', roles);
-    
+
     let notificationResults = [];
     for (const role of roles) {
       try {
@@ -104,6 +105,10 @@ export default async function handler(req, res) {
           meetingId: meeting._id,
           meetingLink
         });
+
+        // Emitting socket event
+        notifyUser(role, 'notification', notification);
+
         notificationResults.push({ role, status: 'created', id: notification._id });
         console.log(`✅ Notification created for: ${role}`);
       } catch (notifError) {
@@ -118,9 +123,9 @@ export default async function handler(req, res) {
     console.log('✅ Meeting updated with notification status');
 
     console.log('🎉 Meeting scheduling completed successfully!');
-    
-    res.json({ 
-      success: true, 
+
+    res.json({
+      success: true,
       meetingId: meeting._id,
       emailResults,
       notificationResults,
@@ -131,7 +136,7 @@ export default async function handler(req, res) {
     });
   } catch (error) {
     console.error('❌ Meeting scheduling error:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'Failed to schedule meeting',
       details: error.message,
       stack: error.stack

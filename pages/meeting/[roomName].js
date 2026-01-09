@@ -16,7 +16,7 @@ export default function MeetingRoom() {
     setCurrentUser(user);
     const userIsHost = user.role === 'project_manager';
     setIsHost(userIsHost);
-    
+
     if (roomName) {
       checkMeetingStatus();
       checkActiveMeetingSession();
@@ -33,11 +33,11 @@ export default function MeetingRoom() {
   const checkActiveMeetingSession = () => {
     const sessionKey = `meeting_session_${roomName}_${currentUser?.username || 'user'}`;
     const sessionData = localStorage.getItem(sessionKey);
-    
+
     if (sessionData) {
       const { timestamp, windowId } = JSON.parse(sessionData);
       const now = Date.now();
-      
+
       // Check if session is recent (within 5 minutes) and from different window
       if (now - timestamp < 300000 && windowId !== window.name) {
         setHasActiveMeetingTab(true);
@@ -57,14 +57,14 @@ export default function MeetingRoom() {
       const data = await response.json();
       setHostJoined(data.hostJoined || false);
       setMeetingEnded(data.meetingEnded || false);
-      
+
       if (data.meetingEnded) {
         const role = currentUser?.role || 'client';
         setTimeout(() => {
           window.location.href = `/${role}dashboard/projects`;
         }, 2000);
       }
-      
+
       setLoading(false);
     } catch (error) {
       setLoading(false);
@@ -77,17 +77,17 @@ export default function MeetingRoom() {
       alert('You have already joined this meeting! Please check your other browser tabs.');
       return;
     }
-    
+
     // Check if meeting is still active before joining
     try {
       const statusResponse = await fetch(`/api/meeting-status?roomName=${roomName}`);
       const statusData = await statusResponse.json();
-      
+
       if (statusData.meetingEnded) {
         alert('This meeting has ended and is no longer active.');
         return;
       }
-      
+
       if (!isHost && !statusData.hostJoined) {
         alert('The host has not joined yet. Please wait for the meeting to start.');
         return;
@@ -95,19 +95,19 @@ export default function MeetingRoom() {
     } catch (error) {
       console.error('Error checking meeting status:', error);
     }
-    
+
     const baseUrl = `${process.env.NEXT_PUBLIC_JITSI_URL || 'https://localhost:8080'}/${roomName}`;
     const userName = currentUser?.username || currentUser?.name || 'User';
-    
+
     // Clear any existing Jitsi user data from localStorage
     try {
       localStorage.removeItem('jitsiLocalStorage');
       localStorage.removeItem('features/base/settings');
       localStorage.removeItem('userInfo');
-    } catch (e) {}
-    
+    } catch (e) { }
+
     let jitsiUrl;
-    
+
     if (isHost) {
       jitsiUrl = `${baseUrl}?moderator=true&userInfo.displayName=${encodeURIComponent(userName)}&config.prejoinPageEnabled=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false&roomName=${roomName}`;
       // Automatically mark host as joined when they open Jitsi (go to lobby)
@@ -115,11 +115,11 @@ export default function MeetingRoom() {
         markHostJoined();
       }, 2000);
     } else {
-      jitsiUrl = hostJoined 
+      jitsiUrl = hostJoined
         ? `${baseUrl}?moderator=false&userInfo.displayName=${encodeURIComponent(userName)}&config.prejoinPageEnabled=false&config.startWithAudioMuted=true&config.startWithVideoMuted=true`
         : `${baseUrl}?moderator=false&userInfo.displayName=${encodeURIComponent(userName)}&config.prejoinPageEnabled=false&config.startWithAudioMuted=true&config.startWithVideoMuted=true`;
     }
-    
+
     // Set session tracking before opening meeting
     const sessionKey = `meeting_session_${roomName}_${currentUser?.username || 'user'}`;
     const windowId = 'meeting_' + Date.now();
@@ -127,10 +127,10 @@ export default function MeetingRoom() {
       timestamp: Date.now(),
       windowId: windowId
     }));
-    
+
     const meetingWindow = window.open(jitsiUrl, '_blank');
     meetingWindow.name = windowId;
-    
+
     // Clean up session when meeting window is closed
     const checkClosed = setInterval(() => {
       if (meetingWindow.closed) {
@@ -140,7 +140,7 @@ export default function MeetingRoom() {
       }
     }, 1000);
   };
-  
+
   const markHostJoined = async () => {
     const response = await fetch('/api/meeting-status', {
       method: 'POST',
@@ -152,7 +152,7 @@ export default function MeetingRoom() {
       setHostJoined(true);
     }
   };
-  
+
   const endMeeting = async () => {
     const response = await fetch('/api/meeting-status', {
       method: 'POST',
@@ -164,7 +164,7 @@ export default function MeetingRoom() {
       window.location.href = '/projectmanagerdashboard/projects';
     }
   };
-  
+
   const resetMeetingStatus = async () => {
     const response = await fetch('/api/meeting-status', {
       method: 'POST',
@@ -257,7 +257,7 @@ export default function MeetingRoom() {
             <strong>Meeting:</strong> {roomName?.replace(/-/g, ' ')}
           </p>
         </div>
-        
+
         {hasActiveMeetingTab && (
           <div style={{ background: '#fff3cd', padding: '15px', borderRadius: '8px', marginBottom: '20px', border: '1px solid #ffeaa7' }}>
             <p style={{ margin: 0, fontSize: '14px', color: '#856404' }}>
@@ -265,7 +265,7 @@ export default function MeetingRoom() {
             </p>
           </div>
         )}
-        
+
         {isHost ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', alignItems: 'center' }}>
             <button
@@ -274,25 +274,25 @@ export default function MeetingRoom() {
             >
               🔄 Reset Meeting Status
             </button>
-            
+
             <button
               onClick={hasActiveMeetingTab ? null : joinMeeting}
               disabled={hasActiveMeetingTab}
-              style={{ 
-                padding: '12px 24px', 
-                background: hasActiveMeetingTab ? '#6c757d' : '#007bff', 
-                color: 'white', 
-                border: 'none', 
-                borderRadius: '6px', 
+              style={{
+                padding: '12px 24px',
+                background: hasActiveMeetingTab ? '#6c757d' : '#007bff',
+                color: 'white',
+                border: 'none',
+                borderRadius: '6px',
                 cursor: hasActiveMeetingTab ? 'not-allowed' : 'pointer',
-                fontSize: '16px', 
+                fontSize: '16px',
                 fontWeight: 'bold',
                 opacity: hasActiveMeetingTab ? 0.6 : 1
               }}
             >
               {hasActiveMeetingTab ? '🚫 Meeting Already Open' : '🚀 Open Jitsi Meeting'}
             </button>
-            
+
             {hostJoined && (
               <>
                 <div style={{ padding: '15px', background: '#d4edda', borderRadius: '8px', border: '1px solid #c3e6cb', textAlign: 'center' }}>
@@ -314,14 +314,14 @@ export default function MeetingRoom() {
             <button
               onClick={hasActiveMeetingTab ? null : joinMeeting}
               disabled={hasActiveMeetingTab}
-              style={{ 
-                padding: '12px 24px', 
-                background: hasActiveMeetingTab ? '#6c757d' : '#28a745', 
-                color: 'white', 
-                border: 'none', 
-                borderRadius: '6px', 
+              style={{
+                padding: '12px 24px',
+                background: hasActiveMeetingTab ? '#6c757d' : '#28a745',
+                color: 'white',
+                border: 'none',
+                borderRadius: '6px',
                 cursor: hasActiveMeetingTab ? 'not-allowed' : 'pointer',
-                fontSize: '16px', 
+                fontSize: '16px',
                 fontWeight: 'bold',
                 opacity: hasActiveMeetingTab ? 0.6 : 1
               }}
@@ -342,4 +342,10 @@ export default function MeetingRoom() {
       </div>
     </div>
   );
+}
+
+export async function getServerSideProps(context) {
+  return {
+    props: {},
+  };
 }

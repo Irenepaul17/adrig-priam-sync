@@ -23,13 +23,13 @@ export default function EditProject() {
   useEffect(() => {
     const user = JSON.parse(localStorage.getItem('user') || '{}');
     setCurrentUser(user);
-    
+
     // Check if user is authorized to edit projects
     if (user.role !== 'project_manager' && user.role !== 'admin') {
       router.push('/');
       return;
     }
-    
+
     if (id) {
       fetchProject();
       fetchUsers();
@@ -41,7 +41,7 @@ export default function EditProject() {
       const response = await fetch('/api/projects');
       const projects = await response.json();
       const project = projects.find(p => p._id === id);
-      
+
       if (project) {
         setFormData({
           title: project.title,
@@ -268,4 +268,10 @@ export default function EditProject() {
       </div>
     </div>
   );
+}
+
+export async function getServerSideProps(context) {
+  return {
+    props: {},
+  };
 }

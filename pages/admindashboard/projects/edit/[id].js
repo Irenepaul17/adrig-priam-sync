@@ -32,7 +32,7 @@ export default function EditProject() {
       const response = await fetch(`/api/projects?userId=${user._id}&userRole=${user.role}`);
       const projects = await response.json();
       const project = projects.find(p => p._id === id);
-      
+
       if (project) {
         setFormData({
           title: project.title,
@@ -254,4 +254,10 @@ export default function EditProject() {
       </div>
     </div>
   );
+}
+
+export async function getServerSideProps(context) {
+  return {
+    props: {},
+  };
 }

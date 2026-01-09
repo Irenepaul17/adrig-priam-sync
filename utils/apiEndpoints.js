@@ -2,11 +2,12 @@
 export const getApiEndpoint = (endpoint, userRole) => {
   const roleMapping = {
     'developer': 'developerdashboard',
-    'tester': 'testerdashboard', 
+    'tester': 'testerdashboard',
     'crm': 'crmdashboard',
     'client': 'clientdashboard',
     'director': 'directordashboard',
-    'project_manager': 'projectmanagerdashboard'
+    'project_manager': 'projectmanagerdashboard',
+    'admin': 'admindashboard'
   };
 
   const dashboardPath = roleMapping[userRole] || 'projectmanagerdashboard';
